@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="나만의 플레이리스트를 디자인하고 이미지와 영상으로 저장하세요.">
   <title>moodlist — 플레이리스트 스튜디오</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
   <link rel="stylesheet" href="./style.css">
   <script src="./script.js" defer></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><div><strong>moodlist<span class="dot">.</span></strong><small>PLAYLIST STUDIO</small></div></div>
-  <div class="top-actions"><span class="local-mark">● 브라우저에서 작업 중</span><button class="button" id="share-open">공유하기</button><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
+  <div class="top-actions"><span class="local-mark">● 브라우저에서 작업 중</span><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
 </header>
 <main class="studio">
   <aside class="panel tracks-panel">
@@ -22,18 +24,12 @@
     </div>
     <div id="track-list" class="track-list"></div>
     <div class="track-tip">곡 제목과 아티스트를 수정하고 순서를 바꿀 수 있어요.</div>
-    <section class="player">
-      <div class="section-heading">재생 미리보기</div>
-      <div id="player-title" class="now-playing">재생할 곡을 선택하세요.</div>
-      <audio id="audio-player" controls hidden></audio>
-      <div id="youtube-player"></div>
-      <div class="player-buttons"><button class="button" id="prev" aria-label="이전 곡">⏮</button><button class="button" id="play-next" aria-label="다음 곡">다음 곡 ⏭</button></div>
-    </section>
+
   </aside>
   <section class="workspace">
     <div class="workspace-top"><div><h2 id="preview-heading">미리보기</h2><p id="preview-description">내보내는 이미지와 영상에 반영됩니다.</p></div><span id="dimensions" class="pill">1920 × 1080</span></div>
     <div class="stage" id="stage"><div class="canvas-shell"><canvas id="art" width="1920" height="1080" aria-label="플레이리스트 디자인 미리보기"></canvas></div></div>
-    <div class="workspace-bottom"><span>화면 비율</span><div class="segmented" id="ratio-buttons"><button data-ratio="16:9" class="selected">16:9</button><button data-ratio="1:1">1:1</button><button data-ratio="9:16">9:16</button></div><span id="preview-note" class="muted">HD</span></div>
+    <div class="workspace-bottom"><span>16:9</span><span class="muted">Full HD · 1920 × 1080</span></div>
     <p class="workspace-hint">오디오와 배경은 서버에 업로드되지 않고 현재 브라우저에서 처리됩니다. 새로고침하면 편집 내용이 초기화됩니다.</p>
   </section>
   <aside class="panel design-panel">
@@ -41,18 +37,17 @@
     <section class="settings-section">
       <h3>스타일</h3>
       <div class="themes" id="themes"><button class="theme" data-theme="dusk"><i class="swatch dusk"></i> Dusk</button><button class="theme" data-theme="cream"><i class="swatch cream"></i> Paper</button><button class="theme" data-theme="blue"><i class="swatch blue"></i> Midnight</button><button class="theme" data-theme="green"><i class="swatch green"></i> Forest</button></div>
-      <label>메인 오브젝트<select id="layout"><option value="player">음악 재생 UI</option><option value="mp3">레트로 MP3 플레이어</option><option value="cd">CD 플레이어</option></select></label>
-      <div class="inline-settings"><label>오브젝트 색<input id="object-color" type="color" value="#31353e"></label><label>보조 색<input id="object-accent" type="color" value="#a7c1d8"></label></div>
-      <div id="cd-settings" hidden><label>CD 색상 방식<select id="cd-mode"><option value="gradient">그라데이션</option><option value="solid">단색</option></select></label></div>
-      <label class="button file-button" for="object-input">＋ 오브젝트 이미지</label><input id="object-input" type="file" accept="image/*" hidden><button class="text-button" id="remove-object">이미지 제거</button>
+      <label>메인 오브젝트<select id="layout"><option value="player">음악 재생 UI</option><option value="mp3">레트로 MP3 플레이어</option><option value="cd">LP 레코드</option></select></label>
+      <div id="cd-settings" hidden><label>LP 색상 방식<select id="cd-mode"><option value="original">원본 검정</option><option value="solid">단색</option><option value="gradient">그라데이션</option></select></label><div class="inline-settings"><label>레코드 색<input id="object-color" type="color" value="#31353e"></label><label>보조 색<input id="object-accent" type="color" value="#a7c1d8"></label></div>
+      </div>
+      <label class="button file-button" for="object-input">＋ 화면 / 레이블 이미지</label><input id="object-input" type="file" accept="image/*" hidden><button class="text-button" id="remove-object">이미지 제거</button>
       <div id="player-settings"><label>이미지용 재생 위치 <span class="range-value" id="play-position-label">35%</span><input id="play-position" type="range" min="0" max="100" value="35"></label><label>표시할 시간 (초, 선택)<input id="play-seconds" type="number" min="0" max="86400" placeholder="비워 두면 비율 사용"></label></div>
     </section>
     <section class="settings-section">
       <h3>텍스트</h3>
       <label>제목<input id="title" type="text" maxlength="120" value="my favorite songs"></label>
       <label>부제<input id="subtitle" type="text" maxlength="140" value=""></label>
-      <label>글꼴<select id="font"><option value="serif">Serif · 감성적인</option><option value="sans">Sans · 깔끔한</option><option value="mono">Mono · 타자기</option><option value="rounded">Rounded · 둥근 글꼴</option><option value="modern">Modern · 모던</option><option value="classic">Classic · 명조</option><option value="display">Display · 굵은 제목</option><option value="hand">Handwriting · 손글씨</option><option value="korean">한글 고딕</option><option value="kserif">한글 명조</option><option value="custom">직접 업로드한 글꼴</option></select></label><label class="button file-button" for="font-input">＋ 글꼴 파일 (TTF/OTF/WOFF)</label><input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2" hidden><p class="mini-note" id="font-note">기기에서 제공하는 글꼴 또는 직접 업로드한 글꼴을 사용합니다.</p>
-      <label>제목 크기 <span class="range-value" id="font-size-label">100%</span><input id="font-size" type="range" min="55" max="155" value="100"></label>
+      <label>제목 글꼴<select id="font"><option value="pretendard">Pretendard</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label>곡 목록 글꼴<select id="track-font"><option value="pretendard">Pretendard</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label class="button file-button" for="font-input">＋ 글꼴 파일 추가</label><input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden><p class="mini-note" id="font-note">TTF, OTF, WOFF, WOFF2 지원 · 여러 개 추가 가능</p><label>곡 목록 크기 <span class="range-value" id="list-size-label">100%</span><input id="list-size" type="range" min="55" max="135" value="100"></label><label>제목 크기 <span class="range-value" id="font-size-label">100%</span><input id="font-size" type="range" min="55" max="155" value="100"></label>
       <div class="inline-settings"><label>글자 색 <input id="text-color" type="color" value="#283239"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></div>
     </section>
     <section class="settings-section">
@@ -67,9 +62,9 @@
   </aside>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
-<dialog id="youtube-dialog"><form id="youtube-form"><div class="dialog-head"><h2>YouTube 링크 추가</h2><button type="button" class="close" data-close="youtube-dialog" aria-label="닫기">×</button></div><p>공식 YouTube 플레이어로 재생합니다. 링크의 음원은 동영상 파일에 포함되지 않습니다.</p><label>영상 링크<input id="youtube-url" required type="url" placeholder="https://www.youtube.com/watch?v=..."></label><label>곡 제목<input id="youtube-title" maxlength="160" placeholder="곡 제목"></label><label>아티스트<input id="youtube-artist" maxlength="120" placeholder="아티스트"></label><label>영상 길이 (초, 선택)<input id="youtube-duration" type="number" min="0" max="86400" placeholder="재생 시 자동으로 확인"></label><p id="youtube-error" class="error" role="alert"></p><button class="button primary full" type="submit">곡 추가</button></form></dialog>
+<dialog id="youtube-dialog"><form id="youtube-form"><div class="dialog-head"><h2>YouTube 링크 추가</h2><button type="button" class="close" data-close="youtube-dialog" aria-label="닫기">×</button></div><p>영상 링크를 곡 정보와 썸네일에 사용합니다. 영상의 길이는 직접 입력해 주세요. YouTube 음원은 내보내기에 포함되지 않습니다.</p><label>영상 링크<input id="youtube-url" required type="url" placeholder="https://www.youtube.com/watch?v=..."></label><label>곡 제목<input id="youtube-title" maxlength="160" placeholder="곡 제목"></label><label>아티스트<input id="youtube-artist" maxlength="120" placeholder="아티스트"></label><label>영상 길이 (초, 선택)<input id="youtube-duration" type="number" min="0" max="86400" placeholder="예: 215"></label><p id="youtube-error" class="error" role="alert"></p><button class="button primary full" type="submit">곡 추가</button></form></dialog>
 <dialog id="export-dialog"><div class="dialog-head"><h2>내보내기</h2><button class="close" data-close="export-dialog" aria-label="닫기">×</button></div><p>현재 디자인을 그대로 기기에 저장하세요.</p><div class="export-grid"><button class="export-choice" id="png"><strong>PNG</strong><span>높은 품질의 이미지</span></button><button class="export-choice" id="jpg"><strong>JPG</strong><span>간편한 이미지 공유</span></button></div><hr><h3>음악이 포함된 동영상</h3><p>업로드한 오디오를 순서대로 합칩니다. YouTube 영상은 제외됩니다. 직접 만든 음악이나 사용 허가를 받은 파일을 사용하세요.</p><div id="export-info" class="export-info"></div><button id="video" class="button primary full">동영상 저장</button><div id="recording-ui" hidden><progress id="progress" max="100" value="0"></progress><p id="record-label" role="status"></p><button class="button full" id="cancel">작업 취소</button></div><p id="export-error" class="error" role="alert"></p></dialog>
-<dialog id="share-dialog"><div class="dialog-head"><h2>플레이리스트 공유</h2><button class="close" data-close="share-dialog" aria-label="닫기">×</button></div><p>받는 사람에게는 편집 메뉴 없이 재생 화면만 표시됩니다.</p><h3>빠른 공유 링크</h3><p>텍스트와 YouTube 곡을 포함합니다. 직접 올린 파일이나 이미지가 있으면 아래 전체 공유를 이용하세요.</p><button id="quick-share" class="button full">링크 만들기</button><hr><h3>전체 디자인 공유</h3><p>이미지와 사용 권한이 있는 오디오까지 포함한 공유용 JSON을 생성합니다. 이 파일을 GitHub 저장소 루트에 올리고 커밋한 다음 링크를 전달하세요. 저장소에 올린 데이터는 공개됩니다. 개인정보가 포함된 파일은 공유하지 마세요.</p><label class="share-check"><input type="checkbox" id="rights-check"> 공유할 파일의 사용·공개 권한이 있습니다.</label><button id="full-share" class="button primary full">공유 파일 만들기</button><label id="share-output-wrap" hidden>공유 주소<input id="share-output" readonly><button id="share-copy" class="button full" type="button">주소 복사</button></label><p id="share-message" role="status"></p></dialog>
+
 <noscript>이 사이트를 사용하려면 JavaScript를 활성화하세요.</noscript>
 </body>
 </html>
