@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="나만의 플레이리스트를 디자인하고 이미지와 영상으로 저장하세요.">
-  <title>moodlist — 플레이리스트 스튜디오</title>
+  <title>ALL in 1 플레이리스트</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css?v=8">
-  <script src="./script.js?v=8" defer></script>
+  <link rel="stylesheet" href="./style.css?v=all-in-1-ui">
+  <script src="./script.js?v=all-in-1-ui" defer></script>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><div><strong>moodlist<span class="dot">.</span></strong><small>PLAYLIST STUDIO · V8</small></div></div>
-  <div class="top-actions"><span class="local-mark">● 브라우저에서 작업 중</span><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
+  <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><strong>ALL in 1 플레이리스트</strong></div>
+  <div class="top-actions"><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
 </header>
 <main class="studio">
-  <aside class="panel tracks-panel">
+  <aside class="panel tracks-panel" id="playlist-panel">
     <div class="panel-title"><div><h1>플레이리스트</h1><p id="track-count">0곡</p></div><span class="pill" id="total-time">00:00</span></div>
     <div class="add-buttons">
       <label class="button file-button" for="audio-input"><span>＋</span> 오디오 파일</label><input type="file" id="audio-input" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg" multiple hidden>
@@ -32,9 +32,15 @@
     <div class="workspace-bottom"><span>16:9</span><span class="muted">Full HD · 1920 × 1080</span></div>
     <p class="workspace-hint">오디오와 배경은 서버에 업로드되지 않고 현재 브라우저에서 처리됩니다. 새로고침하면 편집 내용이 초기화됩니다.</p>
   </section>
-  <aside class="panel design-panel">
-    <div class="panel-title"><div><h2>디자인 편집</h2><p>원하는 분위기를 만들어 보세요.</p></div></div>
-    <section class="settings-section">
+  <nav class="editor-tabs" aria-label="편집 항목">
+    <button type="button" class="editor-tab mobile-tracks-tab" data-editor-pane="tracks" aria-controls="playlist-panel" aria-pressed="false">곡 목록</button>
+    <button type="button" class="editor-tab" data-editor-pane="style" aria-controls="style-panel" aria-pressed="true">스타일</button>
+    <button type="button" class="editor-tab" data-editor-pane="text" aria-controls="text-panel" aria-pressed="false">텍스트</button>
+    <button type="button" class="editor-tab" data-editor-pane="background" aria-controls="background-panel" aria-pressed="false">배경</button>
+  </nav>
+  <aside class="panel design-panel" aria-label="디자인 편집">
+    <div class="panel-title"><div><h2>디자인 편집</h2></div></div>
+    <section class="settings-section" id="style-panel">
       <h3>스타일</h3>
       <div class="themes" id="themes"><button class="theme" data-theme="dusk"><i class="swatch dusk"></i> Dusk</button><button class="theme" data-theme="cream"><i class="swatch cream"></i> Paper</button><button class="theme" data-theme="blue"><i class="swatch blue"></i> Midnight</button><button class="theme" data-theme="green"><i class="swatch green"></i> Forest</button></div>
       <label>메인 오브젝트<select id="layout"><option value="player">음악 재생 UI</option><option value="mp3">레트로 MP3 플레이어</option><option value="cd">LP 레코드</option></select></label>
@@ -58,14 +64,14 @@
       </div>
       <div id="player-settings"><label>이미지용 재생 위치 <span class="range-value" id="play-position-label">35%</span><input id="play-position" type="range" min="0" max="100" value="35"></label><label>표시할 시간 (초, 선택)<input id="play-seconds" type="number" min="0" max="86400" placeholder="비워 두면 비율 사용"></label></div>
     </section>
-    <section class="settings-section">
+    <section class="settings-section" id="text-panel">
       <h3>텍스트</h3>
       <label>제목<input id="title" type="text" maxlength="120" value="my favorite songs"></label>
       <label>부제<input id="subtitle" type="text" maxlength="140" value=""></label>
       <label>제목 글꼴<select id="font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label>곡 목록 글꼴<select id="track-font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label class="button file-button" for="font-input">＋ 내 글꼴 추가 (기기에 저장)</label><input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden><p class="mini-note" id="font-note">내 글꼴은 현재 브라우저에 저장됩니다. TTF, OTF, WOFF, WOFF2 여러 개 추가 가능.</p><button type="button" id="clear-fonts" class="text-button" hidden>저장된 내 글꼴 모두 삭제</button><label>곡 목록 크기 <span class="range-value" id="list-size-label">100%</span><input id="list-size" type="range" min="55" max="135" value="100"></label><label>제목 크기 <span class="range-value" id="font-size-label">100%</span><input id="font-size" type="range" min="55" max="155" value="100"></label>
       <div class="inline-settings"><label>글자 색 <input id="text-color" type="color" value="#283239"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></div>
     </section>
-    <section class="settings-section">
+    <section class="settings-section" id="background-panel">
       <h3>배경</h3>
       <label>배경 종류<select id="bg-mode"><option value="gradient">그라데이션</option><option value="solid">단색</option><option value="image">이미지</option></select></label><div class="inline-settings"><label>배경색<input id="bg-color" type="color" value="#e8efe9"></label><label>보조색<input id="bg-accent" type="color" value="#b4cbcb"></label></div>
       <label>왼쪽 페이드 <span class="range-value" id="fade-label">85%</span><input id="fade" type="range" min="0" max="100" value="85"></label><label>페이드 색<input id="fade-color" type="color" value="#ffffff"></label><label>왼쪽 흐림 <span class="range-value" id="blur-label">12%</span><input id="blur" type="range" min="0" max="100" value="12"></label>

@@ -498,3 +498,18 @@ $("video").onclick=async()=>{
 };
 
 rangeLabels();updateList();assetsReady.then(redraw);document.fonts.ready.then(redraw);refreshFonts();
+
+// Responsive editor tabs. Switch visibility only; keep form values and audio files intact.
+{
+ const mobile=window.matchMedia("(max-width:720px)");
+ const buttons=[...document.querySelectorAll("[data-editor-pane]")];
+ let pane=mobile.matches?"tracks":"style";
+ function showPane(next){
+  if(!mobile.matches&&next==="tracks")next="style";
+  pane=next;document.body.dataset.editorPane=next;
+  buttons.forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.editorPane===next)));
+ }
+ buttons.forEach(button=>button.addEventListener("click",()=>showPane(button.dataset.editorPane)));
+ mobile.addEventListener("change",()=>showPane(pane));
+ showPane(pane);
+}
