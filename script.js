@@ -199,33 +199,141 @@ $("clear-fonts").onclick=async()=>{
  for(const {family,face} of privateFonts.values()){document.fonts.delete(face);delete fontMap[family];for(const id of ["font","track-font"]){const el=$(id);if(el.value===family)el.value="pretendard";[...el.options].find(o=>o.value===family)?.remove();}}
  privateFonts.clear();fontPreferences();privateFontNote();redraw();refreshFonts();
 };
-async function autoCover(t){if(t.type!=="youtube"||t.coverData)return;try{const im=await toImage("https://i.ytimg.com/vi/"+t.videoId+"/hqdefault.jpg");if(!t.coverData&&trackById(t.id)){t.cover=im;updateList();}}catch{/* CORS 차단 시 회색 */}}
+const providers=[
+ {key:"melon",label:"멜론",hosts:["melon.com"]},
+ {key:"genie",label:"지니",hosts:["genie.co.kr"]},
+ {key:"bugs",label:"벅스",hosts:["bugs.co.kr"]},
+ {key:"flo",label:"FLO",hosts:["music-flo.com","flo.co.kr"]},
+ {key:"vibe",label:"VIBE",hosts:["vibe.naver.com"]},
+ {key:"soundcloud",label:"SoundCloud",hosts:["soundcloud.com","on.soundcloud.com"]},
+ {key:"tidal",label:"TIDAL",hosts:["tidal.com"]},
+ {key:"deezer",label:"Deezer",hosts:["deezer.com"]}
+];
+function externalLink(value){
+ let u;try{u=new URL(value.trim());}catch{return null;}
+ if(!["https:","http:"].includes(u.protocol)||u.username||u.password)return null;
+ u.protocol="https:";const host=u.hostname.toLowerCase();
+ const yt=videoIdFromUrl(u.href);
+ if(yt)return {provider:host==="music.youtube.com"?"ytmusic":"youtube",label:host==="music.youtube.com"?"YouTube Music":"YouTube",id:yt,url:"https://"+(host==="music.youtube.com"?"music.youtube.com":"www.youtube.com")+"/watch?v="+yt};
+ if(["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtube-nocookie.com","youtube-nocookie.com"].includes(host))return null;
+ if(host==="open.spotify.com"){
+  const match=u.pathname.match(/\/(?:intl-[a-z-]+\/)?(?:embed\/)?track\/([a-zA-Z0-9]{22})(?:\/|$)/);
+  if(!match)return null;return {provider:"spotify",label:"Spotify",id:match[1],url:"https://open.spotify.com/track/"+match[1]};
+ }
+ if(host==="spotify.link"||host==="spoti.fi")return {provider:"spotify",label:"Spotify",url:u.href};
+ if(["music.apple.com","itunes.apple.com"].includes(host)){
+  const match=u.pathname.match(/\/(album|song)\/(?:[^/]+\/)?(\d+)\/?$/);
+  const id=u.searchParams.get("i")||(match?.[1]==="song"?match[2]:null);
+  if(!id||!/^\d+$/.test(id))return null;
+  const country=u.pathname.split("/")[1];return {provider:"apple",label:"Apple Music",id,country:/^[a-z]{2}$/i.test(country)?country:"kr",url:u.href};
+ }
+ for(const p of providers)if(p.hosts.some(h=>host===h||host.endsWith("."+h))){
+  if(p.key==="melon"){const id=u.searchParams.get("songId")||u.searchParams.get("songid");if(id&&/^\d+$/.test(id))u=new URL("https://www.melon.com/song/detail.htm?songId="+id);}
+  return {provider:p.key,label:p.label,url:u.href};
+ }
+ return {provider:"other",label:"외부 링크",url:u.href};
+}
+function cleanImageUrl(value){try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:null;}catch{return null;}}
+async function getJSON(url,ms=6500){
+ const ac=new AbortController();const timer=setTimeout(()=>ac.abort(),ms);
+ try{const res=await fetch(url,{signal:ac.signal,credentials:"omit",referrerPolicy:"no-referrer"});if(!res.ok)throw Error("정보를 가져올 수 없어요.");return await res.json();}finally{clearTimeout(timer);}
+}
+let appleRequestId=0;
+async function appleLookup(link){
+ const url="https://itunes.apple.com/lookup?id="+encodeURIComponent(link.id)+"&country="+encodeURIComponent(link.country)+"&entity=song";
+ try{return await getJSON(url,3500);}catch{
+  return await new Promise((resolve,reject)=>{
+   const cb="moodlistApple_"+(++appleRequestId),script=document.createElement("script");let timer;
+   const finish=()=>{clearTimeout(timer);script.remove();delete window[cb];};
+   window[cb]=data=>{finish();resolve(data);};
+   script.onerror=()=>{finish();reject(Error("Apple Music 정보 조회 실패"));};
+   timer=setTimeout(()=>{finish();reject(Error("Apple Music 정보 조회 시간 초과"));},5000);
+   script.src=url+"&callback="+cb;script.referrerPolicy="no-referrer";document.head.append(script);
+  });
+ }
+}
+const externalMetaCache=new Map();
+async function fetchExternalMetadata(link,force=false){
+ if(!force&&externalMetaCache.has(link.url))return externalMetaCache.get(link.url);
+ let out={};
+ if(link.provider==="youtube"||link.provider==="ytmusic"){
+  out.coverUrl="https://i.ytimg.com/vi/"+link.id+"/hqdefault.jpg";
+  try{const d=await getJSON("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent("https://www.youtube.com/watch?v="+link.id));out.title=d.title;out.artist=d.author_name;out.coverUrl=d.thumbnail_url||out.coverUrl;}catch{}
+ }else if(link.provider==="spotify"){
+  try{const d=await getJSON("https://open.spotify.com/oembed?url="+encodeURIComponent(link.url));out={title:d.title,artist:d.author_name,coverUrl:d.thumbnail_url};}catch{}
+ }else if(link.provider==="apple"){
+  try{const d=await appleLookup(link);
+   const song=d.results?.find(r=>String(r.trackId)===link.id&&r.kind==="song");
+   if(song)out={title:song.trackName,artist:song.artistName,duration:song.trackTimeMillis/1000,coverUrl:song.artworkUrl100};
+  }catch{}
+ }else if(link.provider==="soundcloud"){
+  try{const d=await getJSON("https://soundcloud.com/oembed?format=json&url="+encodeURIComponent(link.url));out={title:d.title,artist:d.author_name,coverUrl:d.thumbnail_url};}catch{}
+ }
+ // For other stores, only an exact catalog URL relation is trusted; no guessed album.
+ if(!out.coverUrl&&["melon","genie","bugs","flo","vibe","tidal","deezer"].includes(link.provider)){
+  try{
+   const d=await getJSON("https://musicbrainz.org/ws/2/url?resource="+encodeURIComponent(link.url)+"&inc=recording-rels+release-rels&fmt=json",4500);
+   const rel=d.relations?.find(r=>r.release?.id);
+   if(rel?.release?.id&&/^[a-f0-9-]{36}$/i.test(rel.release.id))out.coverUrl="https://coverartarchive.org/release/"+rel.release.id+"/front-500";
+   const rec=d.relations?.find(r=>r.recording?.id)?.recording;
+   if(rec){out.title=rec.title;out.duration=rec.length?rec.length/1000:undefined;}
+  }catch{}
+ }
+ out.coverUrl=cleanImageUrl(out.coverUrl);if(out.title||out.coverUrl)externalMetaCache.set(link.url,out);return out;
+}
+async function loadExternalCover(t,url){
+ url=cleanImageUrl(url);if(!url)return false;
+ const revision=t.coverRevision||0;
+ try{const image=await Promise.race([toImage(url),new Promise((_,reject)=>setTimeout(()=>reject(Error("이미지 시간 초과")),6500))]);if(trackById(t.id)&&!t.coverData&&(t.coverRevision||0)===revision){t.cover=image;t.coverUrl=url;return true;}}catch{}
+ return false;
+}
+async function autoCover(t,force=false){
+ if(t.type!=="external"||t.coverData)return;
+ const request=(t.metaRequest||0)+1;t.metaRequest=request;t.coverStatus="loading";updateList();
+ const m=await fetchExternalMetadata(t.link,force);
+ if(!trackById(t.id)||t.metaRequest!==request)return;
+ if(!t.titleEdited&&m.title)t.title=String(m.title).slice(0,160);
+ if(!t.artistEdited&&m.artist)t.artist=String(m.artist).slice(0,120);
+ if(!t.durationEdited&&Number.isFinite(m.duration)&&m.duration>0)t.duration=m.duration;
+ t.coverUrl=m.coverUrl||t.coverUrl;
+ const loaded=t.coverData?true:await loadExternalCover(t,t.coverUrl);
+ if(!trackById(t.id)||t.metaRequest!==request)return;
+ t.coverStatus=t.coverData?"manual":loaded?"ready":"missing";updateList();
+}
+
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
 function iconButton(text,label,action){const b=make("button","icon-btn",text);b.type="button";b.title=label;b.setAttribute("aria-label",label);b.onclick=action;return b;}
 function updateList(){
  $("track-count").textContent=tracks.length+"곡";$("total-time").textContent=fmt(tracks.reduce((n,t)=>n+(t.duration||0),0));
- const list=$("track-list");list.replaceChildren();
+ const list=$("track-list"),focused=document.activeElement,focusKey=list.contains(focused)?focused.dataset.field:null,focusTrack=focusKey?focused.closest(".track")?.dataset.trackId:null,selection=focusKey&&typeof focused.selectionStart==="number"?[focused.selectionStart,focused.selectionEnd]:null;list.replaceChildren();
  if(!tracks.length){const empty=make("div","empty","아직 추가된 곡이 없어요.");list.append(empty);}
  tracks.forEach((t,i)=>{
-  const row=make("div","track"+(t.id===activeId?" active":""));
-  const head=make("div","track-head"),cover=make("img","track-art");cover.alt="";if(t.cover)cover.src=t.cover.src;else if(t.type==="youtube"&&!t.coverData){cover.src="https://i.ytimg.com/vi/"+t.videoId+"/hqdefault.jpg";cover.onerror=()=>{cover.onerror=null;cover.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";};}else cover.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  const row=make("div","track"+(t.id===activeId?" active":""));row.dataset.trackId=t.id;
+  const head=make("div","track-head"),cover=make("img","track-art");cover.alt="";if(t.cover)cover.src=t.cover.src;else cover.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   const play=make("button","track-play",t.id===(activeId??tracks[0]?.id)?"★":"☆");play.title="대표곡으로 선택";play.setAttribute("aria-label",t.title+" 대표곡으로 선택");play.onclick=()=>{activeId=t.id;updateList();};
-  const meta=make("div","track-meta",String(i+1).padStart(2,"0")+" · "+fmt(t.duration)+(t.type==="youtube"?" · YT":""));
+  const meta=make("div","track-meta",String(i+1).padStart(2,"0")+" · "+fmt(t.duration)+(t.type==="external"?" · "+t.link.label:""));
   const actions=make("div","track-actions");
   const up=iconButton("↑","위로 이동",()=>move(i,-1)),down=iconButton("↓","아래로 이동",()=>move(i,1));up.disabled=i===0;down.disabled=i===tracks.length-1;
   actions.append(up,down,iconButton("×","곡 삭제",()=>removeTrack(t.id)));head.append(play,meta,actions);
-  const name=make("input"),artist=make("input");name.value=t.title;artist.value=t.artist;name.placeholder="곡 제목";artist.placeholder="아티스트";name.maxLength=160;artist.maxLength=120;name.setAttribute("aria-label","곡 "+(i+1)+" 제목");artist.setAttribute("aria-label","곡 "+(i+1)+" 아티스트");
-  name.oninput=()=>{t.title=name.value;redraw();refreshFonts();};artist.oninput=()=>{t.artist=artist.value;redraw();refreshFonts();};
-  const artRow=make("div","track-cover-row"),artInput=make("input");artInput.type="file";artInput.accept="image/*";artInput.hidden=true;const artButton=make("button","button","앨범 커버");artButton.onclick=()=>artInput.click();artInput.onchange=async()=>{const f=artInput.files[0];if(!f)return;try{const r=await fileImage(f,640);t.cover=r.img;t.coverData=r.data;updateList();}catch{notify("커버를 읽지 못했어요.");}};
-  const clear=iconButton("×","앨범 커버 초기화",()=>{t.cover=null;t.coverData=null;updateList();autoCover(t);});
+  const name=make("input"),artist=make("input");name.value=t.title;artist.value=t.artist;name.dataset.field="title";artist.dataset.field="artist";name.placeholder="곡 제목";artist.placeholder="아티스트";name.maxLength=160;artist.maxLength=120;name.setAttribute("aria-label","곡 "+(i+1)+" 제목");artist.setAttribute("aria-label","곡 "+(i+1)+" 아티스트");
+  name.oninput=()=>{t.title=name.value;t.titleEdited=true;redraw();refreshFonts();};artist.oninput=()=>{t.artist=artist.value;t.artistEdited=true;redraw();refreshFonts();};
+  const artRow=make("div","track-cover-row"),artInput=make("input");artInput.type="file";artInput.accept="image/*";artInput.hidden=true;const artButton=make("button","button","앨범 커버");artButton.onclick=()=>artInput.click();artInput.onchange=async()=>{const f=artInput.files[0];if(!f)return;try{const r=await fileImage(f,640);t.coverRevision=(t.coverRevision||0)+1;t.cover=r.img;t.coverData=r.data;t.coverStatus="manual";updateList();}catch{notify("커버를 읽지 못했어요.");}};
+  const clear=iconButton("×","앨범 커버 초기화",()=>{t.coverRevision=(t.coverRevision||0)+1;t.cover=null;t.coverData=null;updateList();autoCover(t,true);});
   artRow.append(cover,artButton,artInput,clear);row.append(head,name,artist,artRow);
-  if(t.type==="youtube"){const l=make("label","track-duration","길이(초)");const d=make("input");d.type="number";d.min="0";d.max="86400";d.placeholder="직접 입력";d.value=Number.isFinite(t.duration)?t.duration.toFixed(0):"";d.onchange=()=>{t.duration=d.value===""?NaN:Math.max(0,Math.min(86400,Number(d.value)));updateList();};l.append(d);row.append(l);}
+  if(t.type==="external"){const l=make("label","track-duration","길이(초)");const d=make("input");d.type="number";d.min="0";d.max="86400";d.placeholder="직접 입력";d.value=Number.isFinite(t.duration)?t.duration.toFixed(0):"";d.onchange=()=>{t.durationEdited=true;t.duration=d.value===""?NaN:Math.max(0,Math.min(86400,Number(d.value)));updateList();};l.append(d);row.append(l);}
+  if(t.type==="external"){
+   const info=make("div","external-info"),source=make("a","source-link",t.link.label+"에서 열기 ↗");source.href=t.link.url;source.target="_blank";source.rel="noopener noreferrer";source.referrerPolicy="no-referrer";info.append(source);
+   const status=make("span","cover-status",t.coverStatus==="loading"?"커버 불러오는 중…":t.coverData?"직접 지정한 커버":t.coverStatus==="ready"?"커버 적용됨":"자동 커버 없음");info.append(status);
+   const buttons=make("div","external-actions"),retry=make("button","text-button","다시 가져오기"),urlBtn=make("button","text-button","커버 이미지 주소");
+   retry.disabled=t.coverStatus==="loading"||!!t.coverData;retry.onclick=()=>autoCover(t,true);urlBtn.onclick=()=>{const value=prompt("앨범 커버 이미지의 HTTPS 주소를 입력하세요. 사용 권한이 있는 이미지로 지정해 주세요.");if(!value)return;const address=cleanImageUrl(value.trim());if(!address){notify("올바른 HTTPS 이미지 주소를 입력해 주세요.");return;}(async()=>{try{const img=await toImage(address);if(!trackById(t.id))return;t.coverRevision=(t.coverRevision||0)+1;t.cover=img;t.coverData=address;t.coverStatus="manual";updateList();}catch{notify("이미지 주소를 불러오지 못했어요. 파일로 직접 추가해 주세요.");}})();};buttons.append(retry,urlBtn);row.append(info,buttons);
+  }
   list.append(row);
  });
+ if(focusKey&&focusTrack){const next=[...list.querySelectorAll("input[data-field]")].find(el=>el.dataset.field===focusKey&&el.closest(".track").dataset.trackId===focusTrack);if(next){next.focus({preventScroll:true});if(selection)next.setSelectionRange(...selection);}}
  redraw();refreshFonts();
 }
 function move(i,delta){const j=i+delta;if(j<0||j>=tracks.length)return;[tracks[i],tracks[j]]=[tracks[j],tracks[i]];updateList();}
-function removeTrack(id){const t=trackById(id);if(!t)return;if(activeId===id)activeId=null;tracks=tracks.filter(t=>t.id!==id);if(t.url)URL.revokeObjectURL(t.url);updateList();}
+function removeTrack(id){const t=trackById(id);if(!t)return;if(activeId===id)activeId=null;tracks=tracks.filter(t=>t.id!==id);if(t.type==="audio"&&t.url)URL.revokeObjectURL(t.url);updateList();}
 $("audio-input").addEventListener("change",e=>{
  const files=Array.from(e.target.files);e.target.value="";
  for(const file of files){
@@ -244,15 +352,20 @@ function videoIdFromUrl(value){
  }
  return id&&/^[\w-]{11}$/.test(id)?id:null;
 }
-$("youtube-open").onclick=()=>{$("youtube-error").textContent="";$("youtube-dialog").showModal();};
-$("youtube-form").onsubmit=e=>{e.preventDefault();const id=videoIdFromUrl($("youtube-url").value);if(!id){$("youtube-error").textContent="개별 YouTube 영상 링크를 확인해 주세요.";return;}const t={id:++idCounter,type:"youtube",videoId:id,title:$("youtube-title").value.trim()||"YouTube 영상",artist:$("youtube-artist").value.trim(),duration:$("youtube-duration").value===""?NaN:Number($("youtube-duration").value)};tracks.push(t);autoCover(t);e.target.reset();$("youtube-dialog").close();updateList();notify("YouTube 링크를 추가했어요.");};
+$("youtube-open").onclick=()=>{$("youtube-error").textContent="";$("link-provider").textContent="";$("youtube-dialog").showModal();};
+$("youtube-url").addEventListener("input",()=>{const link=externalLink($("youtube-url").value);$("link-provider").textContent=link?link.label+" 링크 · 곡 추가 후 커버를 자동으로 찾아요.":"";});
+$("youtube-form").onsubmit=e=>{e.preventDefault();const link=externalLink($("youtube-url").value);if(!link){$("youtube-error").textContent="개별 곡의 공유 주소를 확인해 주세요. Apple Music은 앨범 전체가 아닌 곡 링크를 선택해 주세요.";return;}
+ const title=$("youtube-title").value.trim(),artist=$("youtube-artist").value.trim(),rawDuration=$("youtube-duration").value;
+ const t={id:++idCounter,type:"external",link,title:title||link.label+" 곡",artist,duration:rawDuration===""?NaN:Number(rawDuration),titleEdited:!!title,artistEdited:!!artist,durationEdited:rawDuration!=="",coverStatus:"loading"};
+ tracks.push(t);e.target.reset();$("youtube-dialog").close();updateList();notify(link.label+" 링크를 추가했어요.");autoCover(t);
+};
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>{if(!job)$(b.dataset.close).close();});
 function filename(ext){const name=$("title").value.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").slice(0,100)||"playlist";return name+"."+ext;}
 function download(blob,ext){const url=URL.createObjectURL(blob),a=make("a");a.href=url;a.download=filename(ext);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function imageExport(type,ext){await assetsReady;await prepareFonts();const t=trackById(activeId)||tracks[0],d=Number.isFinite(t?.duration)?t.duration:0,e=$("play-seconds").value!==""?Number($("play-seconds").value):d*Number($("play-position").value)/100;draw(t,e,d);canvas.toBlob(blob=>{if(blob){download(blob,ext);notify(ext.toUpperCase()+" 이미지 저장을 시작했어요.");}else $("export-error").textContent="이미지를 저장하지 못했어요.";},type,.95);}
 $("png").onclick=()=>imageExport("image/png","png");$("jpg").onclick=()=>imageExport("image/jpeg","jpg");
 function videoFormat(){if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return null;return ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4;codecs=avc1.42001f,mp4a.40.2","video/mp4"].find(m=>MediaRecorder.isTypeSupported(m))||null;}
-function updateExport(){const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mime=videoFormat();$("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · YouTube "+excluded+"곡 제외":"")+(mime?" · "+(mime.includes("mp4")?"MP4":"WebM"):" · 브라우저 미지원");$("video").disabled=!local.length||!mime||!canvas.captureStream||!(window.AudioContext||window.webkitAudioContext);}
+function updateExport(){const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mime=videoFormat();$("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · 외부 링크 "+excluded+"곡 제외":"")+(mime?" · "+(mime.includes("mp4")?"MP4":"WebM"):" · 브라우저 미지원");$("video").disabled=!local.length||!mime||!canvas.captureStream||!(window.AudioContext||window.webkitAudioContext);}
 $("export-open").onclick=()=>{$("export-error").textContent="";updateExport();$("export-dialog").showModal();};
 $("export-dialog").addEventListener("cancel",e=>{if(job)e.preventDefault();});
 function setLocked(on){
