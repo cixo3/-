@@ -8,13 +8,13 @@
   <title>ALL in 1 플레이리스트</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css?v=all-in-1-ui">
-  <script src="./script.js?v=all-in-1-ui" defer></script>
+  <link rel="stylesheet" href="./style.css?v=all-in-1-save">
+  <script src="./script.js?v=all-in-1-save" defer></script>
 </head>
 <body>
 <header class="topbar">
   <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><strong>ALL in 1 플레이리스트</strong></div>
-  <div class="top-actions"><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
+  <div class="top-actions"><button class="button" id="save-project" disabled>작업 저장</button><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
 </header>
 <main class="studio">
   <aside class="panel tracks-panel" id="playlist-panel">
@@ -31,7 +31,11 @@
     <div class="workspace-top"><div><h2 id="preview-heading">미리보기</h2><p id="preview-description">내보내는 이미지와 영상에 반영됩니다.</p></div><span id="dimensions" class="pill">1920 × 1080</span></div>
     <div class="stage" id="stage"><div class="canvas-shell"><canvas id="art" width="1920" height="1080" aria-label="플레이리스트 디자인 미리보기"></canvas></div></div>
     <div class="workspace-bottom"><span>16:9</span><span class="muted">Full HD · 1920 × 1080</span></div>
-    <p class="workspace-hint">오디오와 배경은 서버에 업로드되지 않고 현재 브라우저에서 처리됩니다. 새로고침하면 편집 내용이 초기화됩니다.</p>
+    <div class="draft-toolbar">
+      <span id="save-status" role="status" aria-live="polite">저장된 작업 확인 중…</span>
+      <button class="text-button" id="new-project" disabled>새 작업</button>
+    </div>
+    <p class="workspace-hint">곡, 이미지, 편집 내용은 이 브라우저에 자동저장됩니다. 다른 기기와 공유되지 않으며, 브라우저 데이터 삭제 시 사라질 수 있어요. 작업 저장과 내보내기는 별개입니다.</p>
   </section>
   <nav class="editor-tabs" aria-label="편집 항목">
     <button type="button" class="editor-tab mobile-tracks-tab" data-editor-pane="tracks" aria-controls="playlist-panel" aria-pressed="false">곡 목록</button>

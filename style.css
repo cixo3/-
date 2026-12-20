@@ -99,3 +99,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,label.file-button:
 }
 @media(max-width:360px){.brand-icon{display:none}.theme{flex-direction:column}.swatch{width:100%}.themes{gap:5px}}
 dialog{border-radius:18px;max-height:88dvh}#toast{background:#e8ddfc;color:#35234f}
+
+.draft-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;margin-top:10px;padding:8px 10px;border-radius:9px;background:#f6f1fc}
+#save-status{font-size:.76rem;color:var(--accent-text);overflow-wrap:anywhere}
+#save-status[data-state="error"]{color:#b83250}
+#save-status[data-state="pending"]{color:var(--muted)}
+#new-project{margin:0;flex:none;color:var(--accent-text);font-weight:650}
+#save-project{color:var(--accent-text);background:#f6f1fc;border-color:#e2d7f2}
+@media(max-width:720px){.topbar .brand strong{font-size:clamp(12px,3.55vw,16px)}.topbar .brand-icon{width:27px;height:27px;font-size:17px}.topbar .top-actions{gap:4px}.topbar .top-actions .button{font-size:.72rem;padding:6px 7px;min-height:34px}.draft-toolbar{padding:6px 8px}#save-status{font-size:.71rem}}
+@media(max-width:380px){.topbar .brand-icon{display:none}}

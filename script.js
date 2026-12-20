@@ -164,7 +164,8 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null){
  }
  if(omitted)textLine("+ "+(tracks.length-visible.length)+"곡",left,y0+row*(visible.length+.5),Math.min(row*.3,avail*.05),font,color,"left",avail);
 }
-function redraw(){if(!job)draw();}
+let projectChanged=()=>{};
+function redraw(){if(!job)draw();projectChanged();}
 function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
 function rangeLabels(){syncImageAdjustments();const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
 controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom"].includes(id))refreshFonts();}));
@@ -512,4 +513,150 @@ rangeLabels();updateList();assetsReady.then(redraw);document.fonts.ready.then(re
  buttons.forEach(button=>button.addEventListener("click",()=>showPane(button.dataset.editorPane)));
  mobile.addEventListener("change",()=>showPane(pane));
  showPane(pane);
+}
+
+// One editable draft per site, stored entirely in IndexedDB on this browser.
+// Files are stored as File/Blob values rather than temporary object URL strings.
+{
+ const key=(location.pathname.replace(/\/index\.html$/,"/").replace(/\/$/,"")||"/");
+ const state={db:null,ready:false,paused:false,revision:0,saved:0,timer:0,writing:null};
+ const cachedCovers=new WeakMap();
+ const saveButton=$("save-project"),newButton=$("new-project"),status=$("save-status"),main=document.querySelector("main"),exportButton=$("export-open");
+ const statusText=(v,kind="")=>{status.textContent=v;status.dataset.state=kind;};
+ const time=()=>new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
+ function openDraftDB(){
+  return new Promise((resolve,reject)=>{
+   if(!window.indexedDB){reject(Error("저장소 미지원"));return;}
+   const rq=indexedDB.open("all-in-1-playlist-drafts",1);
+   rq.onupgradeneeded=()=>{if(!rq.result.objectStoreNames.contains("drafts"))rq.result.createObjectStore("drafts");};
+   rq.onsuccess=()=>resolve(rq.result);rq.onerror=()=>reject(rq.error);rq.onblocked=()=>reject(Error("저장소가 다른 창에서 사용 중"));
+  });
+ }
+ function transact(mode,op){
+  return new Promise((resolve,reject)=>{
+   try{
+    const tx=state.db.transaction("drafts",mode),rq=op(tx.objectStore("drafts"));
+    tx.oncomplete=()=>resolve(rq.result);tx.onabort=()=>reject(tx.error||Error("저장 취소"));tx.onerror=()=>reject(tx.error||rq.error);
+   }catch(e){reject(e);}
+  });
+ }
+ function localCover(img){
+  if(!img)return null;
+  if(cachedCovers.has(img))return cachedCovers.get(img);
+  let data=null;
+  try{
+   if(img.src.startsWith("data:"))data=img.src;
+   else{const c=document.createElement("canvas"),k=Math.min(1,640/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);data=c.toDataURL("image/webp",.88);}
+  }catch{}
+  cachedCovers.set(img,data);return data;
+ }
+ function snapshot(){
+  const values=Object.fromEntries(controls.map(id=>[id,$(id).value]));
+  const fontKeys={};
+  for(const id of ["font","track-font"]){const entry=[...privateFonts].find(([,f])=>f.family===values[id]);if(entry)fontKeys[id]=entry[0];}
+  const items=tracks.map(t=>({
+   id:t.id,type:t.type,title:t.title,artist:t.artist,duration:t.duration,
+   file:t.type==="audio"?t.file:undefined,link:t.link,
+   titleEdited:!!t.titleEdited,artistEdited:!!t.artistEdited,durationEdited:!!t.durationEdited,
+   coverData:t.coverData||null,coverUrl:t.coverUrl||null,savedCover:localCover(t.cover),
+   coverStatus:t.coverStatus==="loading"?"missing":t.coverStatus
+  }));
+  return {schema:1,values,fontKeys,tracks:items,activeId,theme,idCounter,backgroundData,objectData,videoFormat:$("video-format").value,savedAt:Date.now()};
+ }
+ function schedule(){
+  if(!state.ready||state.paused)return;
+  state.revision++;statusText("자동저장 대기 중…","pending");
+  clearTimeout(state.timer);state.timer=setTimeout(()=>saveDraft(false),450);
+ }
+ projectChanged=schedule;
+ async function saveDraft(manual=false){
+  if(!state.ready||state.paused)return false;
+  clearTimeout(state.timer);
+  // Serialize writes, so an earlier snapshot can never replace a newer one.
+  while(state.writing){await state.writing;if(state.paused)return false;}
+  if(!manual&&state.revision===state.saved)return true;
+  const revision=state.revision;
+  statusText("작업 저장 중…","pending");
+  const writing=(async()=>{
+   try{
+    const draft=snapshot();
+    await transact("readwrite",s=>s.put(draft,key));
+    state.saved=revision;
+    if(state.revision===revision)statusText("✓ 저장 완료 · "+time());
+    if(manual)notify("편집 작업을 이 브라우저에 저장했어요.");
+    return true;
+   }catch(e){
+    statusText(e?.name==="QuotaExceededError"?"저장 공간 부족 · 작업을 저장하지 못했어요.":"저장 실패 · 작업 저장을 다시 눌러 주세요.","error");
+    if(manual)notify("작업 저장에 실패했어요. 현재 창을 닫지 마세요.");
+    return false;
+   }
+  })();
+  state.writing=writing;
+  const success=await writing;
+  if(state.writing===writing)state.writing=null;
+  if(success&&state.revision!==state.saved&&!state.paused){clearTimeout(state.timer);state.timer=setTimeout(()=>saveDraft(false),150);}
+  return success;
+ }
+ async function restoreDraft(draft){
+  if(!draft||draft.schema!==1||!Array.isArray(draft.tracks))return false;
+  const safeImage=async(data)=>{if(!data)return null;try{return await Promise.race([toImage(data),new Promise((_,reject)=>setTimeout(()=>reject(Error("이미지 시간 초과")),5000))]);}catch{return null;}};
+  await restorePrivateFonts;
+  let missing=0;
+  const restoredTracks=await Promise.all(draft.tracks.map(async t=>{
+   const restored={...t};
+   delete restored.savedCover;
+   if(t.type==="audio"){
+    if(t.file instanceof Blob)restored.url=URL.createObjectURL(t.file);
+    else{missing++;return null;}
+   }
+   const source=t.savedCover||t.coverData||t.coverUrl;
+   restored.cover=await safeImage(source);
+   if(source&&!restored.cover){missing++;restored.coverStatus="missing";}
+   if(restored.cover&&!restored.coverData)restored.coverStatus="ready";
+   return restored;
+  }));
+  const [bg,obj]=await Promise.all([safeImage(draft.backgroundData),safeImage(draft.objectData)]);
+  backgroundData=draft.backgroundData||null;objectData=draft.objectData||null;background=bg;objectImage=obj;bgVersion++;
+  if(backgroundData&&!bg)missing++;if(objectData&&!obj)missing++;
+  tracks=restoredTracks.filter(Boolean);activeId=draft.activeId??null;
+  idCounter=Math.max(Number(draft.idCounter)||0,...tracks.map(t=>t.id),0);
+  theme=themes[draft.theme]?draft.theme:"cream";
+  for(const id of controls){
+   let value=draft.values?.[id];
+   if(draft.fontKeys?.[id])value=privateFonts.get(draft.fontKeys[id])?.family||"pretendard";
+   if(value===undefined)continue;
+   const el=$(id);
+   if(el.tagName==="SELECT"&&![...el.options].some(o=>o.value===value))continue;
+   el.value=value;
+  }
+  if(["mp4","webm"].includes(draft.videoFormat))$("video-format").value=draft.videoFormat;
+  document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===theme));
+  rangeLabels();updateList();refreshFonts();fontPreferences();
+  if(missing)notify("일부 파일 또는 이미지를 복원하지 못했어요. 원본을 다시 추가해 주세요.");
+  return true;
+ }
+ saveButton.onclick=()=>saveDraft(true);
+ $("video-format").addEventListener("change",schedule);
+ newButton.onclick=async()=>{
+  if(!state.ready||state.paused)return;
+  if(!confirm("현재 저장된 플레이리스트와 편집 내용을 지우고 새 작업을 시작할까요? 내보낸 파일과 저장한 글꼴은 지워지지 않아요."))return;
+  state.paused=true;clearTimeout(state.timer);saveButton.disabled=true;newButton.disabled=true;main.inert=true;exportButton.disabled=true;
+  try{if(state.writing)await state.writing;await transact("readwrite",s=>s.delete(key));location.reload();}
+  catch{state.paused=false;main.inert=false;exportButton.disabled=false;saveButton.disabled=false;newButton.disabled=false;statusText("새 작업을 시작하지 못했어요. 기존 작업은 유지됩니다.","error");}
+ };
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&state.revision!==state.saved)saveDraft(false);});
+ window.addEventListener("pagehide",()=>{if(state.revision!==state.saved)saveDraft(false);});
+ window.addEventListener("beforeunload",e=>{if(state.ready&&!state.paused&&state.revision!==state.saved){e.preventDefault();e.returnValue="";}});
+ // Keep the original data untouched until it has been fully restored.
+ main.inert=true;exportButton.disabled=true;
+ (async()=>{
+  try{
+   state.db=await openDraftDB();
+   const draft=await transact("readonly",s=>s.get(key));
+   const found=await restoreDraft(draft);
+   statusText(found?"✓ 저장된 작업 불러옴 · 자동저장 켜짐":"자동저장 켜짐 · 이 브라우저에 저장");
+   state.ready=true;saveButton.disabled=false;newButton.disabled=false;
+  }catch{statusText("자동저장 사용 불가 · 브라우저 저장소 설정을 확인해 주세요.","error");}
+  finally{main.inert=false;exportButton.disabled=false;}
+ })();
 }
