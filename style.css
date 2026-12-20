@@ -22,3 +22,5 @@
 @font-face{font-family:"Barlow Condensed";src:url("./fonts/barlow-condensed-700.ttf") format("truetype");font-weight:700;font-display:swap;}
 :root{font-family:Pretendard,"Noto Sans KR",Inter,sans-serif}
 .track{padding:9px!important;gap:5px!important}.track input{padding:6px 8px!important;font-size:13px}.track-art{width:30px!important;height:30px!important}
+
+@font-face{font-family:"Gmarket Sans";src:url("./fonts/gmarket-sans-bold.ttf") format("truetype");font-weight:400 900;font-display:swap;}

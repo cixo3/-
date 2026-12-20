@@ -8,7 +8,7 @@ const themes = {
  green:{bg:"#132e27",accent:"#78a488",text:"#e8f2dd",overlay:13}
 };
 const fallback='Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
-const fontMap={pretendard:fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
+const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
 const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds"];
 const assets={};
@@ -121,7 +121,84 @@ let backgroundData=null,objectData=null;
 for(const [id,isBg] of [["image-input",true],["object-input",false]])$(id).onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const result=await fileImage(file,isBg?2000:1200);if(isBg){background=result.img;backgroundData=result.data;bgVersion++;$("bg-mode").value="image";}else{objectImage=result.img;objectData=result.data;}redraw();notify("이미지를 적용했어요.");}catch{notify("이미지를 읽지 못했어요.");}};
 $("remove-image").onclick=()=>{background=null;backgroundData=null;bgVersion++;$("bg-mode").value="gradient";redraw();};$("remove-object").onclick=()=>{objectImage=null;objectData=null;redraw();};
 function readData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
-$("font-input").onchange=async e=>{const files=Array.from(e.target.files);e.target.value="";for(const f of files){try{if(f.size>20e6)throw Error("글꼴은 20MB 이하만 지원합니다.");const family="MoodlistCustom"+(++customFontCount),face=new FontFace(family,await f.arrayBuffer());await face.load();document.fonts.add(face);fontMap[family]=family+", "+fallback;for(const id of ["font","track-font"]){const o=document.createElement("option");o.value=family;o.textContent=f.name.replace(/\.[^.]+$/,"");$(id).append(o);} $("font").value=family;$("font-note").textContent=customFontCount+"개 업로드 · 제목/곡 목록에서 선택 가능";}catch(err){notify(f.name+": "+(err.message||"글꼴을 읽지 못했어요."));}}redraw();refreshFonts();};
+// Custom fonts are stored on this device, never uploaded to a server.
+const privateFonts=new Map();
+const knownNames={
+ "holidayfree.otf":"Holiday",
+ "golden plains - demo.ttf":"Golden Plains (Demo)",
+ "angelaangela-owpb4 2.otf":"Angela",
+ "roxie rossa.ttf":"Roxie Rossa",
+ "온글잎 콘콘체.ttf":"온글잎 콘콘체",
+ "gmarketsansttfbold.ttf":"Gmarket Sans Bold"
+};
+const fontKey=name=>name.normalize("NFC").toLowerCase();
+function fontDB(){
+ return new Promise((resolve,reject)=>{
+  if(!window.indexedDB)return reject(Error("브라우저 저장소를 사용할 수 없어요."));
+  const req=indexedDB.open("moodlist-private-fonts",1);
+  req.onupgradeneeded=()=>req.result.createObjectStore("fonts",{keyPath:"key"});
+  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error("저장소가 다른 탭에서 사용 중이에요."));
+ });
+}
+async function fontStore(mode,op){
+ const db=await fontDB();try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction("fonts",mode);const req=op(tx.objectStore("fonts"));tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("저장 취소"));
+ });}finally{db.close();}
+}
+async function registerPrivateFont(record){
+ const old=privateFonts.get(record.key);
+ const family=old?.family||"MoodlistCustom"+(++customFontCount);
+ const face=new FontFace(family,record.bytes);
+ await face.load();
+ if(old)document.fonts.delete(old.face);
+ document.fonts.add(face);fontMap[family]=family+", "+fallback;
+ if(!old){for(const id of ["font","track-font"]){
+  const o=document.createElement("option");o.value=family;o.textContent=record.label;$(id).append(o);
+ }}
+ privateFonts.set(record.key,{family,face,label:record.label});
+ return family;
+}
+function fontPreferences(){
+ try{const saved={};for(const id of ["font","track-font"]){
+  const value=$(id).value;const entry=[...privateFonts].find(([,f])=>f.family===value);
+  saved[id]=entry?{key:entry[0]}:{value};
+ }localStorage.setItem("moodlist-font-choices",JSON.stringify(saved));}catch{}
+}
+function privateFontNote(extra=""){
+ $("font-note").textContent=privateFonts.size
+ ? privateFonts.size+"개 내 글꼴 · 이 브라우저에서 사용 가능"+(extra?" · "+extra:"")
+ : "내 글꼴은 현재 브라우저에 저장됩니다. TTF, OTF, WOFF, WOFF2 여러 개 추가 가능."+(extra?" "+extra:"");
+ $("clear-fonts").hidden=privateFonts.size===0;
+}
+let restoring=true;
+const restorePrivateFonts=(async()=>{
+ try{const records=await fontStore("readonly",s=>s.getAll());
+ for(const r of records){try{await registerPrivateFont(r);}catch{}}
+ privateFontNote("저장된 글꼴 불러옴");
+ if(privateFonts.size===0)privateFontNote();
+ }catch{privateFontNote("저장소 사용 불가: 이번 작업에서만 사용 가능");}
+ try{const saved=JSON.parse(localStorage.getItem("moodlist-font-choices")||"{}");
+ for(const id of ["font","track-font"]){const entry=saved[id];const v=entry?.key?privateFonts.get(entry.key)?.family:entry?.value;if(v&&[...$(id).options].some(o=>o.value===v))$(id).value=v;}
+ }catch{}
+ restoring=false;redraw();refreshFonts();
+})();
+for(const id of ["font","track-font"])$(id).addEventListener("change",()=>{if(!restoring)fontPreferences();});
+$("font-input").onchange=async e=>{
+ const files=Array.from(e.target.files);e.target.value="";await restorePrivateFonts;let failedSave=false;
+ for(const f of files){try{
+  if(f.size>20e6)throw Error("글꼴은 20MB 이하만 지원합니다.");
+  const key=fontKey(f.name),record={key,label:knownNames[key]||f.name.normalize("NFC").replace(/\.[^.]+$/,""),bytes:await f.arrayBuffer()};
+  const family=await registerPrivateFont(record);$("font").value=family;
+  try{await fontStore("readwrite",s=>s.put(record));}catch{failedSave=true;}
+ }catch(err){notify(f.name+": "+(err.message||"글꼴을 읽지 못했어요."));}}
+ fontPreferences();privateFontNote(failedSave?"일부 저장 실패: 새로고침하면 사라질 수 있어요":"이 브라우저에 저장됨");redraw();refreshFonts();
+};
+$("clear-fonts").onclick=async()=>{
+ if(!confirm("이 브라우저에 저장된 내 글꼴을 모두 지울까요?"))return;
+ try{await fontStore("readwrite",s=>s.clear());}catch{notify("저장된 글꼴을 삭제하지 못했어요.");return;}
+ for(const {family,face} of privateFonts.values()){document.fonts.delete(face);delete fontMap[family];for(const id of ["font","track-font"]){const el=$(id);if(el.value===family)el.value="pretendard";[...el.options].find(o=>o.value===family)?.remove();}}
+ privateFonts.clear();fontPreferences();privateFontNote();redraw();refreshFonts();
+};
 async function autoCover(t){if(t.type!=="youtube"||t.coverData)return;try{const im=await toImage("https://i.ytimg.com/vi/"+t.videoId+"/hqdefault.jpg");if(!t.coverData&&trackById(t.id)){t.cover=im;updateList();}}catch{/* CORS 차단 시 회색 */}}
 function make(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;}
 function iconButton(text,label,action){const b=make("button","icon-btn",text);b.type="button";b.title=label;b.setAttribute("aria-label",label);b.onclick=action;return b;}
