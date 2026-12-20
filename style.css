@@ -108,3 +108,5 @@ dialog{border-radius:18px;max-height:88dvh}#toast{background:#e8ddfc;color:#3523
 #save-project{color:var(--accent-text);background:#f6f1fc;border-color:#e2d7f2}
 @media(max-width:720px){.topbar .brand strong{font-size:clamp(12px,3.55vw,16px)}.topbar .brand-icon{width:27px;height:27px;font-size:17px}.topbar .top-actions{gap:4px}.topbar .top-actions .button{font-size:.72rem;padding:6px 7px;min-height:34px}.draft-toolbar{padding:6px 8px}#save-status{font-size:.71rem}}
 @media(max-width:380px){.topbar .brand-icon{display:none}}
+
+.credit-settings #credit-example{display:block;overflow-wrap:anywhere;margin-top:5px;color:var(--accent-text);font-weight:600}

@@ -8,8 +8,8 @@
   <title>ALL in 1 플레이리스트</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css?v=all-in-1-save">
-  <script src="./script.js?v=all-in-1-save" defer></script>
+  <link rel="stylesheet" href="./style.css?v=all-in-1-credits">
+  <script src="./script.js?v=all-in-1-credits" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -83,7 +83,17 @@
       <label class="button file-button" for="image-input">＋ 배경 이미지 선택</label><input id="image-input" type="file" accept="image/*" hidden>
       <button class="text-button" id="remove-image">이미지 제거</button>
       <label>배경 어둡기 <span class="range-value" id="overlay-label">0%</span><input id="overlay" type="range" min="0" max="85" value="0"></label>
-      <label>배경 이미지 확대 <span class="range-value" id="zoom-label">100%</span><input id="zoom" type="range" min="100" max="200" value="100"></label>
+      <div class="image-adjustments">
+        <label>배경 이미지 크기 <span class="range-value" id="zoom-label">100%</span><input id="zoom" type="range" min="50" max="300" value="100" disabled></label>
+        <label>좌우 위치 <span class="range-value" id="bg-x-label">0%</span><input id="bg-x" type="range" min="-100" max="100" value="0" disabled></label>
+        <label>상하 위치 <span class="range-value" id="bg-y-label">0%</span><input id="bg-y" type="range" min="-100" max="100" value="0" disabled></label>
+        <button type="button" class="text-button" id="reset-bg-transform" disabled>배경 크기 및 위치 초기화</button>
+        <p class="mini-note">100%는 화면을 채우는 기본 크기입니다. 빈 영역에는 배경색이 표시됩니다.</p>
+      </div>
+      <div class="image-adjustments credit-settings">
+        <label>이미지 출처 (선택)<input id="image-credit" type="text" maxlength="180" placeholder="예: 이미지 작가명 또는 계정"></label>
+        <p class="mini-note">오른쪽 아래 표시: <span id="credit-example">cixo3_</span></p>
+      </div>
     </section>
   </aside>
 </main>

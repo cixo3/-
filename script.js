@@ -10,12 +10,12 @@ const themes = {
 const fallback='Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
-const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y"];
+const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit"];
 const assets={};
 const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
 async function prepareFonts(){
- const sample=[$("title").value,$("subtitle").value,...tracks.flatMap(t=>[t.title,t.artist])].join(" ").slice(0,1200)||"Playlist 한글";
- const fonts=[$("font").value,$("track-font").value].map(k=>fontMap[k]||fallback);
+ const sample=[$("image-credit").value,$("title").value,$("subtitle").value,...tracks.flatMap(t=>[t.title,t.artist])].join(" ").slice(0,1200)||"Playlist 한글";
+ const fonts=[$("font").value,$("track-font").value].map(k=>fontMap[k]||fallback).concat(fallback);
  await Promise.race([Promise.allSettled(fonts.flatMap(f=>[document.fonts.load("400 32px "+f,sample),document.fonts.load("700 32px "+f,sample)])),new Promise(r=>setTimeout(r,3500))]);
 }
 let fontTimer;function refreshFonts(){clearTimeout(fontTimer);fontTimer=setTimeout(()=>prepareFonts().then(redraw),120);}
@@ -76,14 +76,48 @@ function drawMp3TrackList(){
 }
 const bgLayer=document.createElement("canvas"),blurLayer=document.createElement("canvas");
 let bgKey="",bgVersion=0;
+function backgroundPlacement(img,w,h,zoom,px,py){
+ return objectImagePlacement(img,0,0,w,h,zoom,px,py);
+}
+function syncBackgroundAdjustments(){
+ const enabled=!!background&&$("bg-mode").value==="image";
+ for(const id of ["zoom","bg-x","bg-y"]){
+  const el=$(id);el.disabled=!enabled;
+  $(id+"-label").textContent=(id!=="zoom"&&Number(el.value)>0?"+":"")+el.value+"%";
+ }
+ $("reset-bg-transform").disabled=!enabled;
+}
+function resetBackgroundTransform(){
+ $("zoom").value="100";$("bg-x").value="0";$("bg-y").value="0";
+ syncBackgroundAdjustments();
+}
+function creditText(source){
+ const value=String(source||"").trim().replace(/^[©ⓒ]\s*/,"");
+ return value?"ⓒ "+value+" | cixo3_":"cixo3_";
+}
+function drawCredit(w,h,color){
+ const source=$("image-credit").value;
+ const size=Math.round(Math.min(w,h)*.018),pad=Math.round(Math.min(w,h)*.031);
+ const ink=color||"#283239",rgb=ink.match(/[0-9a-f]{2}/gi)?.map(x=>parseInt(x,16))||[40,50,57];
+ const edge=(rgb[0]*.299+rgb[1]*.587+rgb[2]*.114)>145?"rgba(0,0,0,.55)":"rgba(255,255,255,.68)";
+ ctx.save();
+ ctx.font="400 "+size+"px "+fallback;ctx.textAlign="right";ctx.textBaseline="bottom";
+ const full=creditText(source);let label=full;
+ const suffix=" | cixo3_",max=w-pad*2;
+ if(full.endsWith(suffix)&&ctx.measureText(full).width>max){
+  label=fitText(full.slice(0,-suffix.length),Math.max(1,max-ctx.measureText(suffix).width))+suffix;
+ }
+ ctx.lineJoin="round";ctx.lineWidth=Math.max(1,size*.11);ctx.strokeStyle=edge;
+ ctx.strokeText(label,w-pad,h-pad);ctx.fillStyle=ink;ctx.fillText(label,w-pad,h-pad);ctx.restore();
+}
 function paintBackground(w,h){
- const mode=$("bg-mode").value,bg=$("bg-color").value,accent=$("bg-accent").value,fade=$("fade").value,fadeColor=$("fade-color").value,blur=$("blur").value,zoom=$("zoom").value,overlay=$("overlay").value;
- const key=[w,h,mode,bg,accent,fade,fadeColor,blur,zoom,overlay,bgVersion].join("|");
+ const mode=$("bg-mode").value,bg=$("bg-color").value,accent=$("bg-accent").value,fade=$("fade").value,fadeColor=$("fade-color").value,blur=$("blur").value,zoom=$("zoom").value,overlay=$("overlay").value,px=Number($("bg-x").value)/100,py=Number($("bg-y").value)/100;
+ const key=[w,h,mode,bg,accent,fade,fadeColor,blur,zoom,px,py,overlay,bgVersion].join("|");
  if(key!==bgKey){
   bgKey=key;bgLayer.width=w;bgLayer.height=h;const b=bgLayer.getContext("2d");b.fillStyle=bg;b.fillRect(0,0,w,h);
   if(mode==="gradient"){const g=b.createLinearGradient(0,0,w,h*.28);g.addColorStop(0,bg);g.addColorStop(1,accent);b.fillStyle=g;b.fillRect(0,0,w,h);}
-  if(mode==="image"&&background){b.save();b.beginPath();b.rect(0,0,w,h);b.clip();imageCover(b,background,0,0,w,h,Number(zoom)/100);b.restore();
-   if(Number(blur)>0){blurLayer.width=w;blurLayer.height=h;const bc=blurLayer.getContext("2d");bc.filter="blur("+Math.round(Math.min(w,h)*.055*Number(blur)/100)+"px)";imageCover(bc,background,-30,-30,w+60,h+60,Number(zoom)/100);bc.filter="none";bc.globalCompositeOperation="destination-in";const mask=bc.createLinearGradient(0,0,w*.74,0);mask.addColorStop(0,"#000");mask.addColorStop(1,"transparent");bc.fillStyle=mask;bc.fillRect(0,0,w,h);b.drawImage(blurLayer,0,0);}
+  if(mode==="image"&&background){const p=backgroundPlacement(background,w,h,Number(zoom)/100,px,py);b.drawImage(background,p.x,p.y,p.w,p.h);
+   if(Number(blur)>0){blurLayer.width=w;blurLayer.height=h;const bc=blurLayer.getContext("2d");bc.filter="blur("+Math.round(Math.min(w,h)*.055*Number(blur)/100)+"px)";bc.drawImage(bgLayer,0,0);bc.filter="none";bc.globalCompositeOperation="destination-in";const mask=bc.createLinearGradient(0,0,w*.74,0);mask.addColorStop(0,"#000");mask.addColorStop(1,"transparent");bc.fillStyle=mask;bc.fillRect(0,0,w,h);b.drawImage(blurLayer,0,0);}
   }
   const f=b.createLinearGradient(0,0,w*.83,0);const v=Number(fade)/100;f.addColorStop(0,fadeColor+Math.round(v*255).toString(16).padStart(2,"0"));f.addColorStop(.48,fadeColor+Math.round(v*90).toString(16).padStart(2,"0"));f.addColorStop(1,fadeColor+"00");b.fillStyle=f;b.fillRect(0,0,w,h);b.fillStyle="rgba(0,0,0,"+Number(overlay)/100+")";b.fillRect(0,0,w,h);
  }
@@ -163,20 +197,22 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null){
   textLine(fmt(it.duration),right,cy,ds,trackFont,color,"right",durationW);
  }
  if(omitted)textLine("+ "+(tracks.length-visible.length)+"곡",left,y0+row*(visible.length+.5),Math.min(row*.3,avail*.05),font,color,"left",avail);
+ drawCredit(w,h,color);
 }
 let projectChanged=()=>{};
 function redraw(){if(!job)draw();projectChanged();}
 function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
-function rangeLabels(){syncImageAdjustments();const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
-controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom"].includes(id))refreshFonts();}));
+function rangeLabels(){syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
+controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y"].includes(id))refreshFonts();}));
+$("reset-bg-transform").onclick=()=>{resetBackgroundTransform();redraw();};
 $("reset-object-transform").onclick=()=>{resetObjectTransform();redraw();};
 $("object-track").addEventListener("change",()=>{const value=$("object-track").value;activeId=value===""?null:Number(value);updateList();});
 $("themes").addEventListener("click",e=>{const b=e.target.closest("[data-theme]");if(b)setTheme(b.dataset.theme);});
 async function toImage(data){const img=new Image();if(!data.startsWith("data:")&&!data.startsWith("blob:"))img.crossOrigin="anonymous";img.src=data;await img.decode();const c=document.createElement("canvas");c.width=c.height=1;c.getContext("2d").drawImage(img,0,0,1,1);c.toDataURL();return img;}
 async function fileImage(file,max=1600){const url=URL.createObjectURL(file);try{const img=await toImage(url),c=document.createElement("canvas"),k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);const data=c.toDataURL("image/webp",.88);return {img:await toImage(data),data};}finally{URL.revokeObjectURL(url);}}
 let backgroundData=null,objectData=null;
-for(const [id,isBg] of [["image-input",true],["object-input",false]])$(id).onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const result=await fileImage(file,isBg?2000:1200);if(isBg){background=result.img;backgroundData=result.data;bgVersion++;$("bg-mode").value="image";}else{objectImage=result.img;objectData=result.data;resetObjectTransform();syncObjectTrack();}redraw();notify("이미지를 적용했어요.");}catch{notify("이미지를 읽지 못했어요.");}};
-$("remove-image").onclick=()=>{background=null;backgroundData=null;bgVersion++;$("bg-mode").value="gradient";redraw();};$("remove-object").onclick=()=>{objectImage=null;objectData=null;resetObjectTransform();syncObjectTrack();redraw();};
+for(const [id,isBg] of [["image-input",true],["object-input",false]])$(id).onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const result=await fileImage(file,isBg?2000:1200);if(isBg){background=result.img;backgroundData=result.data;bgVersion++;$("bg-mode").value="image";resetBackgroundTransform();rangeLabels();}else{objectImage=result.img;objectData=result.data;resetObjectTransform();syncObjectTrack();}redraw();notify("이미지를 적용했어요.");}catch{notify("이미지를 읽지 못했어요.");}};
+$("remove-image").onclick=()=>{background=null;backgroundData=null;bgVersion++;$("bg-mode").value="gradient";resetBackgroundTransform();rangeLabels();redraw();};$("remove-object").onclick=()=>{objectImage=null;objectData=null;resetObjectTransform();syncObjectTrack();redraw();};
 function readData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
 // Custom fonts are stored on this device, never uploaded to a server.
 const privateFonts=new Map();
