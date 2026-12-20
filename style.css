@@ -32,3 +32,9 @@
 #object-track-cover{width:32px;height:32px;object-fit:cover;border-radius:4px;flex:none}
 #object-track-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #object-track-note{margin:6px 0 9px}
+
+.image-adjustments{padding:10px 0 0;margin:8px 0 0;border-top:1px solid var(--border)}
+.image-adjustments label{margin-bottom:10px}
+.image-adjustments .text-button:disabled{opacity:.45;cursor:not-allowed}
+.image-adjustments input:disabled{opacity:.35;cursor:not-allowed}
+#object-track-picker[hidden]{display:none!important}

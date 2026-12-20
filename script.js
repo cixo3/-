@@ -10,7 +10,7 @@ const themes = {
 const fallback='Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
-const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display"];
+const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y"];
 const assets={};
 const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
 async function prepareFonts(){
@@ -22,6 +22,7 @@ let fontTimer;function refreshFonts(){clearTimeout(fontTimer);fontTimer=setTimeo
 const fmt = t => Number.isFinite(t)&&t>=0 ? [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,"0")).join(":") : "—";
 const trackById=id=>tracks.find(t=>t.id===id);
 function representativeTrack(playing=null){return trackById(activeId)||playing||tracks[0]||null;}
+function mp3ListMode(){return $("layout").value==="mp3"&&$("mp3-display").value==="list";}
 function trackLabel(t){return (t.title||"제목 없음")+(t.artist?" · "+t.artist:"");}
 function syncObjectTrack(){
  const select=$("object-track");select.replaceChildren();
@@ -30,9 +31,9 @@ function syncObjectTrack(){
  if(activeId!==null&&!trackById(activeId))activeId=null;
  select.value=activeId===null?"":String(activeId);select.disabled=tracks.length===0;
  const selected=representativeTrack(),preview=$("object-track-preview"),cover=$("object-track-cover");
- preview.hidden=!selected;$("object-track-name").textContent=selected?trackLabel(selected):"";
+ preview.hidden=!selected||mp3ListMode();$("object-track-name").textContent=selected?trackLabel(selected):"";
  cover.hidden=!selected?.cover;if(selected?.cover)cover.src=selected.cover.src;else cover.removeAttribute("src");
- $("object-track-note").textContent=!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
+ $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록 모드에서는 위에서부터 곡 순서대로 화면 안에 들어가는 만큼 표시됩니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
 }
 
 const total=()=>tracks.filter(t=>t.type==="audio").reduce((n,t)=>n+(t.duration||0),0);
@@ -41,13 +42,37 @@ function fitText(text,max){text=String(text||"");if(ctx.measureText(text).width<
 function rect(x,y,w,h,r,fill,stroke=null,lw=1){ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
 function circle(x,y,r,fill,stroke=null,lw=1){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke();}}
 function imageCover(c,img,x,y,w,h,zoom=1){const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*zoom;const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;c.drawImage(img,x+(w-iw)/2,y+(h-ih)/2,iw,ih);}
+function objectImagePlacement(img,x,y,w,h,zoom=1,px=0,py=0){
+ const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight)*zoom;
+ const iw=img.naturalWidth*scale,ih=img.naturalHeight*scale;
+ return {x:x+(w-iw)/2+px*w/2,y:y+(h-ih)/2+py*h/2,w:iw,h:ih};
+}
+function drawInsertedImage(x,y,w,h){
+ if(!objectImage)return;
+ const z=Number($("object-zoom").value)/100,px=Number($("object-x").value)/100,py=Number($("object-y").value)/100;
+ const p=objectImagePlacement(objectImage,x,y,w,h,z,px,py);
+ ctx.drawImage(objectImage,p.x,p.y,p.w,p.h);
+}
+function syncImageAdjustments(){
+ for(const id of ["object-zoom","object-x","object-y"]){const el=$(id);el.disabled=!objectImage;$(id+"-label").textContent=(id==="object-zoom"||Number(el.value)<=0?"":"+")+el.value+"%";}
+ $("reset-object-transform").disabled=!objectImage;
+}
+function resetObjectTransform(){$("object-zoom").value="100";$("object-x").value="0";$("object-y").value="0";syncImageAdjustments();}
 function picture(img,x,y,w,h,r=0){ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.clip();ctx.fillStyle="#a1a3a8";ctx.fillRect(x,y,w,h);if(img)imageCover(ctx,img,x,y,w,h);ctx.restore();}
 function textLine(text,x,y,size,font,color,align="left",max=Infinity,weight=400){ctx.font=weight+" "+size+"px "+font;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=color;ctx.fillText(fitText(text,max),x,y);}
 const dotCache=new Map();
-function dotText(text,x,y,size,max,ink){
- const scale=Math.max(2,Math.round(size/10)),fw=Math.max(6,Math.floor(size/scale)),w=Math.max(1,Math.floor(max/scale)),h=fw+5,key=[text,fw,w].join("|");let mask=dotCache.get(key);
- if(!mask){const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");d.font="bold "+fw+"px Courier New, monospace";d.textBaseline="middle";let value=String(text||"");while(value.length&&d.measureText(value).width>w)value=value.slice(0,-1);d.fillStyle="#000";d.fillText(value,0,h/2);mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>100)dotCache.delete(dotCache.keys().next().value);}
+function dotText(text,x,y,size,max,ink,clipRight=false){
+ const scale=Math.max(2,Math.round(size/10)),fw=Math.max(6,Math.floor(size/scale)),w=Math.max(1,Math.floor(max/scale)),h=fw+5,key=[text,fw,w,clipRight].join("|");let mask=dotCache.get(key);
+ if(!mask){const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");d.font="bold "+fw+"px Courier New, monospace";d.textBaseline="middle";let value=String(text||"");if(!clipRight)while(value.length&&d.measureText(value).width>w)value=value.slice(0,-1);d.fillStyle="#000";d.fillText(value,0,h/2);mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>100)dotCache.delete(dotCache.keys().next().value);}
  ctx.fillStyle=ink;for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){if(mask[(iy*w+ix)*4+3]>105)ctx.fillRect(x+ix*scale,y-h*scale/2+iy*scale,scale*.78,scale*.78);}
+}
+function drawMp3TrackList(){
+ const size=18,firstY=175,lineHeight=21,bottom=290;
+ for(let i=0;i<tracks.length;i++){
+  const y=firstY+i*lineHeight;if(y+size/2>bottom)break;
+  const t=tracks[i],label=(i+1)+". "+(t.title||"Untitled")+(t.artist?" - "+t.artist:"");
+  dotText(label,180,y,size,230,"#aee0bd",true);
+ }
 }
 const bgLayer=document.createElement("canvas"),blurLayer=document.createElement("canvas");
 let bgKey="",bgVersion=0;
@@ -79,11 +104,13 @@ function drawObject(kind,box,t,state,spin,running){
    if(vinylKey!==key){vinylKey=key;vinylLayer.width=iw;vinylLayer.height=ih;const c=vinylLayer.getContext("2d");c.drawImage(im,0,0);c.globalCompositeOperation="source-atop";const g=c.createLinearGradient(0,0,iw,ih);g.addColorStop(0,c1);g.addColorStop(1,mode==="gradient"?c2:c1);c.globalAlpha=.63;c.fillStyle=g;c.fillRect(0,0,iw,ih);c.globalAlpha=1;c.globalCompositeOperation="source-over";c.save();c.beginPath();c.arc(314,320,105,0,Math.PI*2);c.clip();c.drawImage(im,0,0);c.restore();}
    ctx.drawImage(vinylLayer,0,0);
   }
-  if(objectImage){ctx.save();ctx.beginPath();ctx.arc(315,319,104,0,Math.PI*2);ctx.clip();imageCover(ctx,objectImage,211,215,208,208);ctx.restore();circle(315,319,7,"#e2e2e2");}
+  if(objectImage){ctx.save();ctx.beginPath();ctx.arc(315,319,104,0,Math.PI*2);ctx.clip();drawInsertedImage(211,215,208,208);ctx.restore();circle(315,319,7,"#e2e2e2");}
  }else{
   ctx.translate(-iw/2,-ih/2);ctx.drawImage(im,0,0);
   if(kind==="player"){
-   const cover=objectImage||t?.cover;if(cover)picture(cover,41,39,390,361,22);
+   const cover=t?.cover;
+   if(objectImage){ctx.save();ctx.beginPath();ctx.roundRect(41,39,390,361,22);ctx.clip();ctx.fillStyle="#a1a3a8";ctx.fillRect(41,39,390,361);drawInsertedImage(41,39,390,361);ctx.restore();}
+   else if(cover)picture(cover,41,39,390,361,22);
    else if(t)picture(null,41,39,390,361,22);
    if(t){rect(41,403,390,43,3,"#686868");textLine(t.title||"Untitled",236,415,19,fallback,"#fff","center",370,650);textLine(t.artist||"",236,434,13,fallback,"#dedede","center",370);}
    // Replace only the decorative progress line, retaining the supplied photo-like controls.
@@ -93,11 +120,12 @@ function drawObject(kind,box,t,state,spin,running){
   }else{
    // The screen is masked before the cable so the photograph keeps its headset detail.
    ctx.save();ctx.beginPath();ctx.moveTo(168,163);ctx.lineTo(343,163);ctx.lineTo(410,230);ctx.lineTo(410,290);ctx.lineTo(168,290);ctx.closePath();ctx.clip();
-   if(objectImage){imageCover(ctx,objectImage,168,163,242,127);}
+   if(objectImage){ctx.fillStyle="#171a19";ctx.fillRect(168,163,242,127);drawInsertedImage(168,163,242,127);}
    else if(t){
     ctx.fillStyle="#171a19de";ctx.fillRect(168,163,242,127);
     const mode=$("mp3-display").value;
-    if(mode==="cover"&&t.cover)imageCover(ctx,t.cover,168,163,242,127);
+    if(mode==="list")drawMp3TrackList();
+    else if(mode==="cover"&&t.cover)imageCover(ctx,t.cover,168,163,242,127);
     else if(mode==="both"&&t.cover){
      picture(t.cover,178,192,76,76,2);
      dotText(t.title||"Untitled",264,216,15,132,"#aee0bd");dotText(t.artist||"",264,244,12,132,"#b4cbbd");
@@ -138,15 +166,16 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null){
 }
 function redraw(){if(!job)draw();}
 function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
-function rangeLabels(){const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
-controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();redraw();refreshFonts();}));
+function rangeLabels(){syncImageAdjustments();const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
+controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom"].includes(id))refreshFonts();}));
+$("reset-object-transform").onclick=()=>{resetObjectTransform();redraw();};
 $("object-track").addEventListener("change",()=>{const value=$("object-track").value;activeId=value===""?null:Number(value);updateList();});
 $("themes").addEventListener("click",e=>{const b=e.target.closest("[data-theme]");if(b)setTheme(b.dataset.theme);});
 async function toImage(data){const img=new Image();if(!data.startsWith("data:")&&!data.startsWith("blob:"))img.crossOrigin="anonymous";img.src=data;await img.decode();const c=document.createElement("canvas");c.width=c.height=1;c.getContext("2d").drawImage(img,0,0,1,1);c.toDataURL();return img;}
 async function fileImage(file,max=1600){const url=URL.createObjectURL(file);try{const img=await toImage(url),c=document.createElement("canvas"),k=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));c.width=Math.max(1,Math.round(img.naturalWidth*k));c.height=Math.max(1,Math.round(img.naturalHeight*k));c.getContext("2d").drawImage(img,0,0,c.width,c.height);const data=c.toDataURL("image/webp",.88);return {img:await toImage(data),data};}finally{URL.revokeObjectURL(url);}}
 let backgroundData=null,objectData=null;
-for(const [id,isBg] of [["image-input",true],["object-input",false]])$(id).onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const result=await fileImage(file,isBg?2000:1200);if(isBg){background=result.img;backgroundData=result.data;bgVersion++;$("bg-mode").value="image";}else{objectImage=result.img;objectData=result.data;syncObjectTrack();}redraw();notify("이미지를 적용했어요.");}catch{notify("이미지를 읽지 못했어요.");}};
-$("remove-image").onclick=()=>{background=null;backgroundData=null;bgVersion++;$("bg-mode").value="gradient";redraw();};$("remove-object").onclick=()=>{objectImage=null;objectData=null;syncObjectTrack();redraw();};
+for(const [id,isBg] of [["image-input",true],["object-input",false]])$(id).onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const result=await fileImage(file,isBg?2000:1200);if(isBg){background=result.img;backgroundData=result.data;bgVersion++;$("bg-mode").value="image";}else{objectImage=result.img;objectData=result.data;resetObjectTransform();syncObjectTrack();}redraw();notify("이미지를 적용했어요.");}catch{notify("이미지를 읽지 못했어요.");}};
+$("remove-image").onclick=()=>{background=null;backgroundData=null;bgVersion++;$("bg-mode").value="gradient";redraw();};$("remove-object").onclick=()=>{objectImage=null;objectData=null;resetObjectTransform();syncObjectTrack();redraw();};
 function readData(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
 // Custom fonts are stored on this device, never uploaded to a server.
 const privateFonts=new Map();
@@ -392,19 +421,49 @@ function filename(ext){const name=$("title").value.trim().replace(/[\\/:*?"<>|\u
 function download(blob,ext){const url=URL.createObjectURL(blob),a=make("a");a.href=url;a.download=filename(ext);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function imageExport(type,ext){await assetsReady;await prepareFonts();const t=representativeTrack(),d=Number.isFinite(t?.duration)?t.duration:0,e=$("play-seconds").value!==""?Number($("play-seconds").value):d*Number($("play-position").value)/100;draw(t,e,d);canvas.toBlob(blob=>{if(blob){download(blob,ext);notify(ext.toUpperCase()+" 이미지 저장을 시작했어요.");}else $("export-error").textContent="이미지를 저장하지 못했어요.";},type,.95);}
 $("png").onclick=()=>imageExport("image/png","png");$("jpg").onclick=()=>imageExport("image/jpeg","jpg");
-function videoFormat(){if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return null;return ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm","video/mp4;codecs=avc1.42001f,mp4a.40.2","video/mp4"].find(m=>MediaRecorder.isTypeSupported(m))||null;}
-function updateExport(){const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mime=videoFormat();$("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · 외부 링크 "+excluded+"곡 제외":"")+(mime?" · "+(mime.includes("mp4")?"MP4":"WebM"):" · 브라우저 미지원");$("video").disabled=!local.length||!mime||!canvas.captureStream||!(window.AudioContext||window.webkitAudioContext);}
+const videoFormats={
+ mp4:["video/mp4;codecs=avc1.424028,mp4a.40.2","video/mp4;codecs=avc1.420028,mp4a.40.2","video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4"],
+ webm:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]
+};
+function supportedVideoTypes(format){
+ if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return [];
+ return (videoFormats[format]||[]).filter(m=>{try{return MediaRecorder.isTypeSupported(m);}catch{return false;}});
+}
+function videoFormat(format=$("video-format").value){return supportedVideoTypes(format)[0]||null;}
+function updateExport(){
+ const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mp4=!!videoFormat("mp4"),webm=!!videoFormat("webm"),select=$("video-format");
+ for(const option of select.options){option.disabled=option.value==="mp4"?!mp4:!webm;}
+ if(!videoFormat(select.value)){select.value=mp4?"mp4":webm?"webm":"mp4";}
+ const mime=videoFormat(),format=select.value;
+ $("video-format-note").textContent=mp4?"MP4를 우선 지원합니다. 브라우저에 따라 녹화가 실패할 수 있어요.":webm?"이 브라우저는 MP4 직접 저장을 지원하지 않아 WebM만 가능해요. 최신 Chrome, Edge 또는 Safari에서 다시 시도해 보세요.":"이 브라우저에서 지원되는 동영상 저장 형식이 없어요.";
+ $("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · 외부 링크 "+excluded+"곡 제외":"")+(mime?" · "+(format==="mp4"?"MP4":"WebM"):" · 브라우저 미지원");
+ select.disabled=!!job||(!mp4&&!webm);
+ $("video").textContent=mime?(format==="mp4"?"MP4 동영상 저장":"WebM 동영상 저장"):"동영상 저장";
+ $("video").disabled=!!job||!local.length||!mime||!canvas.captureStream||!(window.AudioContext||window.webkitAudioContext);
+}
+$("video-format").addEventListener("change",updateExport);
+function createVideoRecorder(stream,format){
+ const candidates=supportedVideoTypes(format);let lastError;
+ for(const mime of candidates){try{return new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000,audioBitsPerSecond:192000});}catch(e){lastError=e;}}
+ throw Error((format==="mp4"?"MP4":"WebM")+" 녹화를 시작할 수 없어요. "+(lastError?.message||"브라우저에서 지원하지 않습니다."));
+}
+async function recordedExtension(blob){
+ const header=new Uint8Array(await blob.slice(0,16).arrayBuffer());
+ if(header.length>=8&&String.fromCharCode(...header.slice(4,8))==="ftyp")return "mp4";
+ if(header.length>=4&&header[0]===0x1a&&header[1]===0x45&&header[2]===0xdf&&header[3]===0xa3)return "webm";
+ throw Error("저장된 동영상 형식을 확인할 수 없어요.");
+}
 $("export-open").onclick=()=>{$("export-error").textContent="";updateExport();$("export-dialog").showModal();};
 $("export-dialog").addEventListener("cancel",e=>{if(job)e.preventDefault();});
 function setLocked(on){
  document.querySelectorAll("#export-dialog button:not(#cancel)").forEach(b=>b.disabled=on);
- $("recording-ui").hidden=!on;
+ $("recording-ui").hidden=!on;$("video-format").disabled=on;
  if(!on)updateExport();
 }
 $("cancel").onclick=()=>{if(job){job.cancelled=true;if(job.stop)job.stop();$("record-label").textContent="취소하는 중…";}};
 $("video").onclick=async()=>{
  if(job)return;
- const local=tracks.filter(t=>t.type==="audio"),mime=videoFormat();if(!local.length||!mime)return;
+ const local=tracks.filter(t=>t.type==="audio"),format=$("video-format").value,mime=videoFormat(format);if(!local.length||!mime)return;
  const current=job={cancelled:false,stop:null};let ac,stream,recorder,dest,frame=0,timer=0,sources=[];
  setLocked(true);$("export-error").textContent="";$("progress").value=0;$("record-label").textContent="오디오 파일을 준비하는 중…";
  try{
@@ -420,7 +479,7 @@ $("video").onclick=async()=>{
   if(duration>3600)throw new Error("한 번에 최대 60분까지 저장할 수 있어요.");
   dest=ac.createMediaStreamDestination();draw(decoded[0].t,0,decoded[0].buffer.duration);
   stream=canvas.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-  recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000,audioBitsPerSecond:192000});
+  recorder=createVideoRecorder(stream,format);
   const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
   const recorded=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mime}));recorder.onerror=e=>reject(e.error||new Error("영상 녹화에 실패했어요."));});
   current.stop=()=>{sources.forEach(s=>{try{s.stop();}catch{}});if(recorder.state!=="inactive")recorder.stop();};
@@ -433,7 +492,7 @@ $("video").onclick=async()=>{
    if(!current.cancelled&&e<duration+.12)frame=requestAnimationFrame(tick);
   };
   tick(); timer=setInterval(()=>{if(ac.currentTime>=start+duration+.12&&recorder.state!=="inactive")recorder.stop();},120);
-  const blob=await recorded;if(!current.cancelled){if(!blob.size)throw new Error("저장된 영상이 비어 있어요.");download(blob,(blob.type.includes("mp4")?"mp4":"webm"));notify("동영상 저장을 시작했어요.");}
+  const blob=await recorded;if(!current.cancelled){if(!blob.size)throw new Error("저장된 영상이 비어 있어요.");const ext=await recordedExtension(blob);if(ext!==format)throw Error("요청한 형식과 실제 영상 형식이 달라 저장하지 않았어요. 다른 형식을 선택해 주세요.");download(blob,ext);notify((ext==="mp4"?"MP4":"WebM")+" 동영상 저장을 시작했어요.");}
  }catch(e){if(!current.cancelled)$("export-error").textContent=e.message||"저장에 실패했어요. 다른 브라우저를 사용해 보세요.";}
  finally{cancelAnimationFrame(frame);clearInterval(timer);sources.forEach(s=>{try{s.stop();}catch{}});if(recorder&&recorder.state!=="inactive")recorder.stop();stream?.getTracks().forEach(t=>t.stop());if(ac)await ac.close().catch(()=>{});job=null;setLocked(false);updateList();}
 };
