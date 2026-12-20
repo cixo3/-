@@ -26,3 +26,9 @@
 @font-face{font-family:"Gmarket Sans";src:url("./fonts/gmarket-sans-bold.ttf") format("truetype");font-weight:400 900;font-display:swap;}
 
 .external-info{display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px;color:var(--muted)}.source-link{color:var(--accent);text-decoration:none}.source-link:hover{text-decoration:underline}.cover-status{font-size:11px;color:var(--muted)}.external-actions{display:flex;gap:8px;flex-wrap:wrap}.external-actions .text-button{font-size:11px;margin:0;padding:4px 0}.track-meta{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.object-track-preview{display:flex;align-items:center;gap:9px;margin-top:8px;padding:7px 8px;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-size:.76rem;min-width:0}
+.object-track-preview[hidden],#object-track-cover[hidden],#mp3-display-settings[hidden],#object-track-settings[hidden]{display:none!important}
+#object-track-cover{width:32px;height:32px;object-fit:cover;border-radius:4px;flex:none}
+#object-track-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#object-track-note{margin:6px 0 9px}

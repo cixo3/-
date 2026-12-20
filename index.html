@@ -7,12 +7,12 @@
   <title>moodlist — 플레이리스트 스튜디오</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./script.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script src="./script.js?v=6" defer></script>
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><div><strong>moodlist<span class="dot">.</span></strong><small>PLAYLIST STUDIO</small></div></div>
+  <div class="brand"><span class="brand-icon" aria-hidden="true">♫</span><div><strong>moodlist<span class="dot">.</span></strong><small>PLAYLIST STUDIO · V6</small></div></div>
   <div class="top-actions"><span class="local-mark">● 브라우저에서 작업 중</span><button class="button primary" id="export-open">내보내기 <span aria-hidden="true">⇩</span></button></div>
 </header>
 <main class="studio">
@@ -23,7 +23,7 @@
       <button class="button" id="youtube-open">＋ 음원 링크</button>
     </div>
     <div id="track-list" class="track-list"></div>
-    <div class="track-tip">곡 제목과 아티스트를 수정하고 순서를 바꿀 수 있어요.</div>
+    <div class="track-tip">곡 제목과 아티스트를 수정하고 순서를 바꿀 수 있어요. 별(☆)을 눌러 오브젝트에 표시할 곡을 선택하세요.</div>
 
   </aside>
   <section class="workspace">
@@ -38,6 +38,14 @@
       <h3>스타일</h3>
       <div class="themes" id="themes"><button class="theme" data-theme="dusk"><i class="swatch dusk"></i> Dusk</button><button class="theme" data-theme="cream"><i class="swatch cream"></i> Paper</button><button class="theme" data-theme="blue"><i class="swatch blue"></i> Midnight</button><button class="theme" data-theme="green"><i class="swatch green"></i> Forest</button></div>
       <label>메인 오브젝트<select id="layout"><option value="player">음악 재생 UI</option><option value="mp3">레트로 MP3 플레이어</option><option value="cd">LP 레코드</option></select></label>
+      <div id="object-track-settings">
+        <label>오브젝트에 표시할 곡<select id="object-track" disabled><option value="">자동 · 첫 번째 곡</option></select></label>
+        <div id="object-track-preview" class="object-track-preview" hidden>
+          <img id="object-track-cover" alt="" hidden><span id="object-track-name"></span>
+        </div>
+        <p class="mini-note" id="object-track-note">곡을 추가하면 여기에서 선택할 수 있어요.</p>
+        <label id="mp3-display-settings" hidden>MP3 화면 표시<select id="mp3-display"><option value="text">곡 제목과 가수 (도트)</option><option value="cover">앨범 커버</option><option value="both">앨범 커버 + 곡 정보</option></select></label>
+      </div>
       <div id="cd-settings" hidden><label>LP 색상 방식<select id="cd-mode"><option value="original">원본 검정</option><option value="solid">단색</option><option value="gradient">그라데이션</option></select></label><div class="inline-settings"><label>레코드 색<input id="object-color" type="color" value="#31353e"></label><label>보조 색<input id="object-accent" type="color" value="#a7c1d8"></label></div>
       </div>
       <label class="button file-button" for="object-input">＋ 화면 / 레이블 이미지</label><input id="object-input" type="file" accept="image/*" hidden><button class="text-button" id="remove-object">이미지 제거</button>
