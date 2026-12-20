@@ -112,7 +112,7 @@ function drawObject(kind,box,t,state,spin,running){
    if(objectImage){ctx.save();ctx.beginPath();ctx.roundRect(41,39,390,361,22);ctx.clip();ctx.fillStyle="#a1a3a8";ctx.fillRect(41,39,390,361);drawInsertedImage(41,39,390,361);ctx.restore();}
    else if(cover)picture(cover,41,39,390,361,22);
    else if(t)picture(null,41,39,390,361,22);
-   if(t){rect(41,403,390,43,3,"#686868");textLine(t.title||"Untitled",236,415,19,fallback,"#fff","center",370,650);textLine(t.artist||"",236,434,13,fallback,"#dedede","center",370);}
+   if(t){rect(41,403,390,43,3,"#686868");textLine(t.title||"Untitled",41,415,19,fallback,"#fff","left",390,650);textLine(t.artist||"",41,434,13,fallback,"#dedede","left",390);}
    // Replace only the decorative progress line, retaining the supplied photo-like controls.
    const g=ctx.createLinearGradient(0,450,0,490);g.addColorStop(0,"#676767");g.addColorStop(1,"#666666");rect(40,449,390,38,5,g);
    rect(47,464,375,4,2,"#bcbcbc");rect(47,464,Math.max(2,375*state.p),4,2,"#eee");circle(47+375*state.p,466,7,"#fff");
