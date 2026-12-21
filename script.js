@@ -32,8 +32,8 @@ function syncObjectTrack(){
  select.value=activeId===null?"":String(activeId);select.disabled=tracks.length===0;
  const selected=representativeTrack(),preview=$("object-track-preview"),cover=$("object-track-cover");
  preview.hidden=!selected||mp3ListMode();$("object-track-name").textContent=selected?trackLabel(selected):"";
- cover.hidden=!selected?.cover;if(selected?.cover)cover.src=selected.cover.src;else cover.removeAttribute("src");
- $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록 모드에서는 위에서부터 곡 순서대로 화면 안에 들어가는 만큼 표시됩니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
+ cover.hidden=$("layout").value==="mp3"||!selected?.cover;if(selected?.cover)cover.src=selected.cover.src;else cover.removeAttribute("src");
+ $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록 모드에서는 위에서부터 곡 순서대로 화면 안에 들어가는 만큼 표시됩니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":$("layout").value==="player"&&objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
 }
 
 const total=()=>tracks.filter(t=>t.type==="audio").reduce((n,t)=>n+(t.duration||0),0);
@@ -65,6 +65,17 @@ function dotText(text,x,y,size,max,ink,clipRight=false){
  const scale=Math.max(2,Math.round(size/10)),fw=Math.max(6,Math.floor(size/scale)),w=Math.max(1,Math.floor(max/scale)),h=fw+5,key=[text,fw,w,clipRight].join("|");let mask=dotCache.get(key);
  if(!mask){const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");d.font="bold "+fw+"px Courier New, monospace";d.textBaseline="middle";let value=String(text||"");if(!clipRight)while(value.length&&d.measureText(value).width>w)value=value.slice(0,-1);d.fillStyle="#000";d.fillText(value,0,h/2);mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>100)dotCache.delete(dotCache.keys().next().value);}
  ctx.fillStyle=ink;for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){if(mask[(iy*w+ix)*4+3]>105)ctx.fillRect(x+ix*scale,y-h*scale/2+iy*scale,scale*.78,scale*.78);}
+}
+// Retro LCD progress drawn in the original MP3 screen coordinates.
+function drawMp3Progress(c,state){
+ const ink="#aee0bd",dim="#52705a",digits={
+  "0":["111","101","101","101","111"],"1":["010","110","010","010","111"],"2":["111","001","111","100","111"],"3":["111","001","111","001","111"],"4":["101","101","111","001","001"],"5":["111","100","111","001","111"],"6":["111","100","111","101","111"],"7":["111","001","010","010","010"],"8":["111","101","111","101","111"],"9":["111","101","111","001","111"],":":["000","010","000","010","000"],"-":["000","000","111","000","000"]};
+ const time=t=>Number.isFinite(t)&&t>=0?String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0"):"--:--";
+ const pixel=(label,x,y,right=false)=>{const step=8;if(right)x-=label.length*step-2;c.fillStyle=ink;for(let i=0;i<label.length;i++){const pattern=digits[label[i]]||digits["-"];for(let j=0;j<5;j++)for(let k=0;k<3;k++)if(pattern[j][k]==="1")c.fillRect(x+i*step+k*2,y+j*2,1.65,1.65);}};
+ c.fillStyle="#171a19";c.fillRect(176,246,222,39);
+ const p=Math.max(0,Math.min(1,Number(state.p)||0)),count=30,filled=Math.round(p*count);
+ for(let i=0;i<count;i++){c.fillStyle=i<filled?ink:dim;for(let j=0;j<2;j++)c.fillRect(180+i*7,250+j*5,5,4);}
+ pixel(time(state.e),180,271);pixel(time(state.d>0?state.d:NaN),391,271,true);
 }
 function drawMp3TrackList(){
  const size=18,firstY=175,lineHeight=21,bottom=290;
@@ -154,16 +165,14 @@ function drawObject(kind,box,t,state,spin,running){
   }else{
    // The screen is masked before the cable so the photograph keeps its headset detail.
    ctx.save();ctx.beginPath();ctx.moveTo(168,163);ctx.lineTo(343,163);ctx.lineTo(410,230);ctx.lineTo(410,290);ctx.lineTo(168,290);ctx.closePath();ctx.clip();
-   if(objectImage){ctx.fillStyle="#171a19";ctx.fillRect(168,163,242,127);drawInsertedImage(168,163,242,127);}
-   else if(t){
-    ctx.fillStyle="#171a19de";ctx.fillRect(168,163,242,127);
-    const mode=$("mp3-display").value;
-    if(mode==="list")drawMp3TrackList();
-    else if(mode==="cover"&&t.cover)imageCover(ctx,t.cover,168,163,242,127);
-    else if(mode==="both"&&t.cover){
-     picture(t.cover,178,192,76,76,2);
-     dotText(t.title||"Untitled",264,216,15,132,"#aee0bd");dotText(t.artist||"",264,244,12,132,"#b4cbbd");
-    }else{dotText(t.title||"Untitled",180,207,18,210,"#aee0bd");dotText(t.artist||"",180,241,15,210,"#b4cbbd");}
+   // MP3 is text-only; saved object artwork is still available in the other layouts.
+   ctx.fillStyle="#171a19";ctx.fillRect(168,163,242,127);
+   if($("mp3-display").value==="list")drawMp3TrackList();
+   else{
+    dotText("NOW PLAYING",180,180,13,169,"#8fbfa0");
+    if(t){dotText(t.title||"Untitled",180,205,18,195,"#aee0bd");dotText(t.artist||"",180,229,15,210,"#b4cbbd");}
+    else dotText("NO TRACK",180,205,18,195,"#aee0bd");
+    drawMp3Progress(ctx,t?state:{p:0,e:0,d:0});
    }
    ctx.restore();
   }
@@ -207,7 +216,7 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
 let projectChanged=()=>{};
 function redraw(){if(!job)draw();projectChanged();}
 function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("track-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
-function rangeLabels(){$("list-panel-options").hidden=$("list-panel-mode").value!=="on";$("list-panel-opacity-label").textContent=$("list-panel-opacity").value+"%";syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
+function rangeLabels(){$("list-panel-options").hidden=$("list-panel-mode").value!=="on";$("list-panel-opacity-label").textContent=$("list-panel-opacity").value+"%";syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("object-image-settings").hidden=kind==="mp3";$("player-settings").hidden=kind!=="player"&&(kind!=="mp3"||mp3ListMode());}
 controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y","list-panel-mode","list-panel-color","list-panel-opacity","text-color","track-color"].includes(id))refreshFonts();}));
 $("reset-bg-transform").onclick=()=>{resetBackgroundTransform();redraw();};
 $("reset-object-transform").onclick=()=>{resetObjectTransform();redraw();};
@@ -628,6 +637,9 @@ async function exportScene(t,duration){
  }else if(kind==="player"&&selected===t){
   const im=assets.player,scale=Math.min(box.w/im.naturalWidth,box.h/im.naturalHeight)*.95;
   scene.player={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration};
+ }else if(kind==="mp3"&&$("mp3-display").value==="text"&&selected===t){
+  const im=assets.mp3,scale=Math.min(box.w/im.naturalWidth,box.h/im.naturalHeight)*.95;
+  scene.mp3={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration};
  }
  // createImageBitmap snapshots are resolved before another draw.
  draw();return scene;
@@ -641,7 +653,7 @@ $("video").onclick=async()=>{
   await assetsReady;await prepareFonts();if(current.cancelled)return;
   if(total()>3600+.1)throw Error("한 번에 최대 60분까지 저장할 수 있어요.");
   const estimate=total()||1,decoder=new OfflineAudioContext(2,1,48000);
-  worker=new Worker("./video-worker.js?v=offline-1");let index=0,actual=0;
+  worker=new Worker("./video-worker.js?v=offline-mp3-dot");let index=0,actual=0;
   const blob=await new Promise((resolve,reject)=>{
    current.stop=()=>{worker.terminate();reject(Error("취소됨"));};
    worker.onerror=e=>reject(Error(e.message||"영상 처리기를 실행하지 못했어요."));
@@ -800,6 +812,7 @@ rangeLabels();updateList();assetsReady.then(redraw);document.fonts.ready.then(re
   theme=themes[draft.theme]?draft.theme:"cream";
   for(const id of controls){
    let value=draft.values?.[id];
+   if(id==="mp3-display"&&["cover","both"].includes(value))value="text";
    if(id==="track-color"&&value===undefined)value=draft.values?.["text-color"];
    if(draft.fontKeys?.[id])value=privateFonts.get(draft.fontKeys[id])?.family||"pretendard";
    if(value===undefined)continue;
