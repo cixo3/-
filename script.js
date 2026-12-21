@@ -24,6 +24,10 @@ let fontTimer;function refreshFonts(){clearTimeout(fontTimer);fontTimer=setTimeo
 const fmt = t => Number.isFinite(t)&&t>=0 ? [Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,"0")).join(":") : "—";
 const trackById=id=>tracks.find(t=>t.id===id);
 function representativeTrack(playing=null){return trackById(activeId)||playing||tracks[0]||null;}
+// MP3 representative mode tracks the actual song only for video frames.
+function objectTrackForFrame(playing=null,running=false){
+ return running&&playing&&$("layout").value==="mp3"&&$("mp3-display").value==="text"?playing:representativeTrack(playing);
+}
 function mp3ListMode(){return $("layout").value==="mp3"&&$("mp3-display").value==="list";}
 function trackLabel(t){return (t.title||"제목 없음")+(t.artist?" · "+t.artist:"");}
 function syncObjectTrack(){
@@ -35,7 +39,7 @@ function syncObjectTrack(){
  const selected=representativeTrack(),preview=$("object-track-preview"),cover=$("object-track-cover");
  preview.hidden=!selected||mp3ListMode();$("object-track-name").textContent=selected?trackLabel(selected):"";
  cover.hidden=$("layout").value==="mp3"||!selected?.cover;if(selected?.cover)cover.src=selected.cover.src;else cover.removeAttribute("src");
- $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록은 긴 제목과 가수를 자동으로 줄바꿈하고, 화면 안에 들어가는 줄까지만 표시합니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":$("layout").value==="player"&&objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
+ $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록은 긴 제목과 가수를 자동으로 줄바꿈하고, 화면 안에 들어가는 줄까지만 표시합니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":$("layout").value==="mp3"?"선택한 대표곡은 미리보기와 이미지에 표시되고, 영상에서는 실제 재생 중인 곡으로 자동 전환돼요.":$("layout").value==="player"&&objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
 }
 
 const total=()=>tracks.filter(t=>t.type==="audio").reduce((n,t)=>n+(t.duration||0),0);
@@ -219,7 +223,7 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
  const w=canvas.width,h=canvas.height,s=Math.min(w,h),narrow=w/h<.8;
  paintBackground(w,h);
  const t=playing||representativeTrack(),running=animationTime!==null;
- const objectTrack=representativeTrack(playing);
+ const objectTrack=objectTrackForFrame(playing,running);
  const state=objectTrack===playing?displayState(objectTrack,elapsed,duration):displayState(objectTrack,null,null);
  const kind=$("layout").value, titleColor=$("text-color").value,trackColor=$("track-color").value,font=fontMap[$("font").value]||fallback,trackFont=fontMap[$("track-font").value]||fallback;
  const obj={x:w*.035,y:h*.08,w:w*.365,h:h*.84};
@@ -656,7 +660,7 @@ function setLocked(on){
 }
 $("cancel").onclick=()=>{if(job){job.cancelled=true;job.stop?.();$("record-label").textContent="취소하는 중…";}};
 async function exportScene(t,duration){
- const kind=$("layout").value,w=canvas.width,h=canvas.height,box={x:w*.035,y:h*.08,w:w*.365,h:h*.84},selected=representativeTrack(t);
+ const kind=$("layout").value,w=canvas.width,h=canvas.height,box={x:w*.035,y:h*.08,w:w*.365,h:h*.84},selected=objectTrackForFrame(t,true);
  draw(t,0,duration,0,kind==="cd");
  const scene={base:await createImageBitmap(canvas)};
  if(kind==="cd"){
