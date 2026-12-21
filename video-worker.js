@@ -69,16 +69,16 @@ async function init(m){
  ve=new VideoEncoder({output:(...a)=>output(video,...a),error:fail});ae=new AudioEncoder({output:(...a)=>output(audio,...a),error:fail});
  ve.configure(m.videoConfig);ae.configure(m.audioConfig);
 }
-// Retro LCD progress drawn in the original MP3 screen coordinates.
+// Retro LCD in local screen coordinates. Preview and video use the same transform.
 function drawMp3Progress(c,state){
  const ink="#aee0bd",dim="#52705a",digits={
   "0":["111","101","101","101","111"],"1":["010","110","010","010","111"],"2":["111","001","111","100","111"],"3":["111","001","111","001","111"],"4":["101","101","111","001","001"],"5":["111","100","111","001","111"],"6":["111","100","111","101","111"],"7":["111","001","010","010","010"],"8":["111","101","111","101","111"],"9":["111","101","111","001","111"],":":["000","010","000","010","000"],"-":["000","000","111","000","000"]};
  const time=t=>Number.isFinite(t)&&t>=0?String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0"):"--:--";
  const pixel=(label,x,y,right=false)=>{const step=8;if(right)x-=label.length*step-2;c.fillStyle=ink;for(let i=0;i<label.length;i++){const pattern=digits[label[i]]||digits["-"];for(let j=0;j<5;j++)for(let k=0;k<3;k++)if(pattern[j][k]==="1")c.fillRect(x+i*step+k*2,y+j*2,1.65,1.65);}};
- c.fillStyle="#171a19";c.fillRect(176,246,222,39);
+ c.fillStyle="#171a19";c.fillRect(8,126,226,47);
  const p=Math.max(0,Math.min(1,Number(state.p)||0)),count=30,filled=Math.round(p*count);
- for(let i=0;i<count;i++){c.fillStyle=i<filled?ink:dim;for(let j=0;j<2;j++)c.fillRect(180+i*7,250+j*5,5,4);}
- pixel(time(state.e),180,271);pixel(time(state.d>0?state.d:NaN),391,271,true);
+ for(let i=0;i<count;i++){c.fillStyle=i<filled?ink:dim;for(let j=0;j<2;j++)c.fillRect(12+i*7,134+j*5,5,4);}
+ pixel(time(state.e),12,155);pixel(time(state.d>0?state.d:NaN),223,155,true);
 }
 function paint(m,elapsed,global){
  ctx.drawImage(m.base,0,0);
@@ -87,7 +87,7 @@ function paint(m,elapsed,global){
  const round=(x,y,w,h,r,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(r,w/2,h/2));ctx.fill();};
  const g=ctx.createLinearGradient(0,450,0,490);g.addColorStop(0,"#676767");g.addColorStop(1,"#666666");round(40,449,390,38,5,g);round(47,464,375,4,2,"#bcbcbc");round(47,464,Math.max(2,375*p),4,2,"#eee");ctx.beginPath();ctx.arc(47+375*p,466,7,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();
  const fmt=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,"0")).join(":");ctx.font="12px sans-serif";ctx.textBaseline="middle";ctx.fillStyle="#dedede";ctx.textAlign="left";ctx.fillText(fmt(elapsed),47,483);ctx.textAlign="right";ctx.fillText("−"+fmt(Math.max(0,duration-elapsed)),422,483);ctx.restore();}
- if(m.mp3){const {x,y,scale,duration}=m.mp3;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);drawMp3Progress(ctx,{p:duration>0?elapsed/duration:0,e:Math.min(elapsed,duration),d:duration});ctx.restore();}
+ if(m.mp3){const {x,y,scale,duration,screen}=m.mp3;ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.transform(...screen);drawMp3Progress(ctx,{p:duration>0?elapsed/duration:0,e:Math.min(elapsed,duration),d:duration});ctx.restore();}
 
 }
 async function track(m){

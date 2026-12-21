@@ -12,7 +12,8 @@ const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"No
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
 const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","track-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit","list-panel-mode","list-panel-color","list-panel-opacity"];
 const assets={};
-const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
+const MP3_SCREEN=[429/242,-104/242,70/180,307/180,90,194];
+const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png?v=mp3-new",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
 async function prepareFonts(){
  const sample=[$("image-credit").value,$("title").value,$("subtitle").value,...tracks.flatMap(t=>[t.title,t.artist])].join(" ").slice(0,1200)||"Playlist 한글";
  const fonts=[$("font").value,$("track-font").value].map(k=>fontMap[k]||fallback).concat(fallback);
@@ -66,23 +67,23 @@ function dotText(text,x,y,size,max,ink,clipRight=false){
  if(!mask){const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");d.font="bold "+fw+"px Courier New, monospace";d.textBaseline="middle";let value=String(text||"");if(!clipRight)while(value.length&&d.measureText(value).width>w)value=value.slice(0,-1);d.fillStyle="#000";d.fillText(value,0,h/2);mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>100)dotCache.delete(dotCache.keys().next().value);}
  ctx.fillStyle=ink;for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){if(mask[(iy*w+ix)*4+3]>105)ctx.fillRect(x+ix*scale,y-h*scale/2+iy*scale,scale*.78,scale*.78);}
 }
-// Retro LCD progress drawn in the original MP3 screen coordinates.
+// Retro LCD in local screen coordinates. Preview and video use the same transform.
 function drawMp3Progress(c,state){
  const ink="#aee0bd",dim="#52705a",digits={
   "0":["111","101","101","101","111"],"1":["010","110","010","010","111"],"2":["111","001","111","100","111"],"3":["111","001","111","001","111"],"4":["101","101","111","001","001"],"5":["111","100","111","001","111"],"6":["111","100","111","101","111"],"7":["111","001","010","010","010"],"8":["111","101","111","101","111"],"9":["111","101","111","001","111"],":":["000","010","000","010","000"],"-":["000","000","111","000","000"]};
  const time=t=>Number.isFinite(t)&&t>=0?String(Math.floor(t/60)).padStart(2,"0")+":"+String(Math.floor(t%60)).padStart(2,"0"):"--:--";
  const pixel=(label,x,y,right=false)=>{const step=8;if(right)x-=label.length*step-2;c.fillStyle=ink;for(let i=0;i<label.length;i++){const pattern=digits[label[i]]||digits["-"];for(let j=0;j<5;j++)for(let k=0;k<3;k++)if(pattern[j][k]==="1")c.fillRect(x+i*step+k*2,y+j*2,1.65,1.65);}};
- c.fillStyle="#171a19";c.fillRect(176,246,222,39);
+ c.fillStyle="#171a19";c.fillRect(8,126,226,47);
  const p=Math.max(0,Math.min(1,Number(state.p)||0)),count=30,filled=Math.round(p*count);
- for(let i=0;i<count;i++){c.fillStyle=i<filled?ink:dim;for(let j=0;j<2;j++)c.fillRect(180+i*7,250+j*5,5,4);}
- pixel(time(state.e),180,271);pixel(time(state.d>0?state.d:NaN),391,271,true);
+ for(let i=0;i<count;i++){c.fillStyle=i<filled?ink:dim;for(let j=0;j<2;j++)c.fillRect(12+i*7,134+j*5,5,4);}
+ pixel(time(state.e),12,155);pixel(time(state.d>0?state.d:NaN),223,155,true);
 }
 function drawMp3TrackList(){
- const size=18,firstY=175,lineHeight=21,bottom=290;
+ const size=18,firstY=13,lineHeight=21,bottom=170;
  for(let i=0;i<tracks.length;i++){
   const y=firstY+i*lineHeight;if(y+size/2>bottom)break;
   const t=tracks[i],label=(i+1)+". "+(t.title||"Untitled")+(t.artist?" - "+t.artist:"");
-  dotText(label,180,y,size,230,"#aee0bd",true);
+  dotText(label,12,y,size,218,"#aee0bd",true);
  }
 }
 const bgLayer=document.createElement("canvas"),blurLayer=document.createElement("canvas");
@@ -163,15 +164,15 @@ function drawObject(kind,box,t,state,spin,running){
    rect(47,464,375,4,2,"#bcbcbc");rect(47,464,Math.max(2,375*state.p),4,2,"#eee");circle(47+375*state.p,466,7,"#fff");
    textLine(fmt(state.e),47,483,12,fallback,"#dedede","left");textLine(state.d?"−"+fmt(Math.max(0,state.d-state.e)):"—",422,483,12,fallback,"#dedede","right");
   }else{
-   // The screen is masked before the cable so the photograph keeps its headset detail.
-   ctx.save();ctx.beginPath();ctx.moveTo(168,163);ctx.lineTo(343,163);ctx.lineTo(410,230);ctx.lineTo(410,290);ctx.lineTo(168,290);ctx.closePath();ctx.clip();
-   // MP3 is text-only; saved object artwork is still available in the other layouts.
-   ctx.fillStyle="#171a19";ctx.fillRect(168,163,242,127);
+   // Align the LCD to the angled screen in the replacement photograph.
+   ctx.save();ctx.transform(...MP3_SCREEN);
+   ctx.beginPath();ctx.roundRect(0,0,242,180,5);ctx.clip();
+   ctx.fillStyle="#171a19";ctx.fillRect(0,0,242,180);
    if($("mp3-display").value==="list")drawMp3TrackList();
    else{
-    dotText("NOW PLAYING",180,180,13,169,"#8fbfa0");
-    if(t){dotText(t.title||"Untitled",180,205,18,195,"#aee0bd");dotText(t.artist||"",180,229,15,210,"#b4cbbd");}
-    else dotText("NO TRACK",180,205,18,195,"#aee0bd");
+    dotText("NOW PLAYING",12,24,13,218,"#8fbfa0");
+    if(t){dotText(t.title||"Untitled",12,67,18,218,"#aee0bd");dotText(t.artist||"",12,94,15,218,"#b4cbbd");}
+    else dotText("NO TRACK",12,67,18,218,"#aee0bd");
     drawMp3Progress(ctx,t?state:{p:0,e:0,d:0});
    }
    ctx.restore();
@@ -639,7 +640,7 @@ async function exportScene(t,duration){
   scene.player={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration};
  }else if(kind==="mp3"&&$("mp3-display").value==="text"&&selected===t){
   const im=assets.mp3,scale=Math.min(box.w/im.naturalWidth,box.h/im.naturalHeight)*.95;
-  scene.mp3={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration};
+  scene.mp3={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration,screen:MP3_SCREEN};
  }
  // createImageBitmap snapshots are resolved before another draw.
  draw();return scene;
@@ -653,7 +654,7 @@ $("video").onclick=async()=>{
   await assetsReady;await prepareFonts();if(current.cancelled)return;
   if(total()>3600+.1)throw Error("한 번에 최대 60분까지 저장할 수 있어요.");
   const estimate=total()||1,decoder=new OfflineAudioContext(2,1,48000);
-  worker=new Worker("./video-worker.js?v=offline-mp3-dot");let index=0,actual=0;
+  worker=new Worker("./video-worker.js?v=offline-mp3-new");let index=0,actual=0;
   const blob=await new Promise((resolve,reject)=>{
    current.stop=()=>{worker.terminate();reject(Error("취소됨"));};
    worker.onerror=e=>reject(Error(e.message||"영상 처리기를 실행하지 못했어요."));
