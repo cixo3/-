@@ -170,7 +170,7 @@ function drawObject(kind,box,t,state,spin,running){
  }
  ctx.restore();
 }
-function draw(playing=null,elapsed=null,duration=null,animationTime=null){
+function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObject=false){
  const w=canvas.width,h=canvas.height,s=Math.min(w,h),narrow=w/h<.8;
  paintBackground(w,h);
  const t=playing||representativeTrack(),running=animationTime!==null;
@@ -178,7 +178,7 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null){
  const state=objectTrack===playing?displayState(objectTrack,elapsed,duration):displayState(objectTrack,null,null);
  const kind=$("layout").value, color=$("text-color").value,font=fontMap[$("font").value]||fallback,trackFont=fontMap[$("track-font").value]||fallback;
  const obj={x:w*.035,y:h*.08,w:w*.365,h:h*.84};
- drawObject(kind,obj,objectTrack,state,(animationTime??state.e)*.74,running);
+ if(!skipObject)drawObject(kind,obj,objectTrack,state,(animationTime??state.e)*.74,running);
  const left=w*.45,right=w*.925,avail=right-left,top=h*(narrow?.13:.14),align=$("align").value,tx=align==="right"?right:align==="center"?(left+right)/2:left;
  let ts=Math.min(h*.075,avail*.12)*Number($("font-size").value)/100;const title=$("title").value.trim()||"Untitled playlist";
  ctx.font="700 "+ts+"px "+font;while(ctx.measureText(title).width>avail&&ts>s*.027){ts*=.94;ctx.font="700 "+ts+"px "+font;}
@@ -458,80 +458,107 @@ function filename(ext){const name=$("title").value.trim().replace(/[\\/:*?"<>|\u
 function download(blob,ext){const url=URL.createObjectURL(blob),a=make("a");a.href=url;a.download=filename(ext);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 async function imageExport(type,ext){await assetsReady;await prepareFonts();const t=representativeTrack(),d=Number.isFinite(t?.duration)?t.duration:0,e=$("play-seconds").value!==""?Number($("play-seconds").value):d*Number($("play-position").value)/100;draw(t,e,d);canvas.toBlob(blob=>{if(blob){download(blob,ext);notify(ext.toUpperCase()+" 이미지 저장을 시작했어요.");}else $("export-error").textContent="이미지를 저장하지 못했어요.";},type,.95);}
 $("png").onclick=()=>imageExport("image/png","png");$("jpg").onclick=()=>imageExport("image/jpeg","jpg");
-const videoFormats={
- mp4:["video/mp4;codecs=avc1.424028,mp4a.40.2","video/mp4;codecs=avc1.420028,mp4a.40.2","video/mp4;codecs=avc1.640028,mp4a.40.2","video/mp4;codecs=avc1,mp4a.40.2","video/mp4"],
- webm:["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]
-};
-function supportedVideoTypes(format){
- if(!window.MediaRecorder||!MediaRecorder.isTypeSupported)return [];
- return (videoFormats[format]||[]).filter(m=>{try{return MediaRecorder.isTypeSupported(m);}catch{return false;}});
+// Offline video encoding: no captureStream, live audio playback or animation clock.
+const videoConfigCache={};let checkingFormats=null,formatsReady=false;
+async function probeVideoFormats(){
+ if(checkingFormats)return checkingFormats;
+ checkingFormats=(async()=>{
+  if(!window.Worker||!window.VideoEncoder||!window.AudioEncoder||!window.OffscreenCanvas||!window.OfflineAudioContext)return;
+  for(const [format,codecs,acodec] of [["mp4",["avc1.420028","avc1.4d0028"],"mp4a.40.2"],["webm",["vp8"],"opus"]]){
+   const audioConfig={codec:acodec,sampleRate:48000,numberOfChannels:2,bitrate:192000};
+   try{if(!(await AudioEncoder.isConfigSupported(audioConfig)).supported)continue;
+    for(const codec of codecs){
+     const videoConfig={codec,width:canvas.width,height:canvas.height,bitrate:2500000,framerate:24,latencyMode:"realtime",...(format==="mp4"?{avc:{format:"avc"}}:{})};
+     if((await VideoEncoder.isConfigSupported(videoConfig)).supported){videoConfigCache[format]={videoConfig,audioConfig};break;}
+    }
+   }catch{}
+  }
+ })().finally(()=>{formatsReady=true;updateExport();});
+ return checkingFormats;
 }
-function videoFormat(format=$("video-format").value){return supportedVideoTypes(format)[0]||null;}
 function updateExport(){
- const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mp4=!!videoFormat("mp4"),webm=!!videoFormat("webm"),select=$("video-format");
- for(const option of select.options){option.disabled=option.value==="mp4"?!mp4:!webm;}
- if(!videoFormat(select.value)){select.value=mp4?"mp4":webm?"webm":"mp4";}
- const mime=videoFormat(),format=select.value;
- $("video-format-note").textContent=mp4?"MP4를 우선 지원합니다. 브라우저에 따라 녹화가 실패할 수 있어요.":webm?"이 브라우저는 MP4 직접 저장을 지원하지 않아 WebM만 가능해요. 최신 Chrome, Edge 또는 Safari에서 다시 시도해 보세요.":"이 브라우저에서 지원되는 동영상 저장 형식이 없어요.";
- $("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · 외부 링크 "+excluded+"곡 제외":"")+(mime?" · "+(format==="mp4"?"MP4":"WebM"):" · 브라우저 미지원");
+ const local=tracks.filter(t=>t.type==="audio"),excluded=tracks.length-local.length,mp4=!!videoConfigCache.mp4,webm=!!videoConfigCache.webm,select=$("video-format");
+ for(const option of select.options)option.disabled=!videoConfigCache[option.value];
+ if(!videoConfigCache[select.value]&&(mp4||webm))select.value=mp4?"mp4":"webm";
+ const format=select.value,supported=!!videoConfigCache[format];
+ $("video-format-note").textContent=!formatsReady?"사용 가능한 인코더를 확인하는 중…":mp4?"실시간 녹화 없이 파일을 생성합니다. 다른 탭으로 이동해도 작업을 이어갈 수 있지만, 브라우저를 종료하거나 기기가 절전 상태가 되면 중단될 수 있어요.":webm?"이 기기는 MP4 인코더를 지원하지 않아 WebM으로 저장할 수 있어요. 실시간 녹화 없이 파일을 생성합니다.":"이 브라우저에서는 새 영상 인코딩 방식을 지원하지 않아요. 최신 Chrome 또는 Edge에서 시도해 주세요.";
+ $("export-info").textContent=local.length+"곡 · "+fmt(total())+(excluded?" · 외부 링크 "+excluded+"곡 제외":"")+(supported?" · "+format.toUpperCase()+" · Full HD / 24fps":"");
  select.disabled=!!job||(!mp4&&!webm);
- $("video").textContent=mime?(format==="mp4"?"MP4 동영상 저장":"WebM 동영상 저장"):"동영상 저장";
- $("video").disabled=!!job||!local.length||!mime||!canvas.captureStream||!(window.AudioContext||window.webkitAudioContext);
+ $("video").textContent=supported?format.toUpperCase()+" 동영상 저장":"동영상 저장";
+ $("video").disabled=!!job||!local.length||!supported;
 }
 $("video-format").addEventListener("change",updateExport);
-function createVideoRecorder(stream,format){
- const candidates=supportedVideoTypes(format);let lastError;
- for(const mime of candidates){try{return new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000,audioBitsPerSecond:192000});}catch(e){lastError=e;}}
- throw Error((format==="mp4"?"MP4":"WebM")+" 녹화를 시작할 수 없어요. "+(lastError?.message||"브라우저에서 지원하지 않습니다."));
-}
-async function recordedExtension(blob){
- const header=new Uint8Array(await blob.slice(0,16).arrayBuffer());
- if(header.length>=8&&String.fromCharCode(...header.slice(4,8))==="ftyp")return "mp4";
- if(header.length>=4&&header[0]===0x1a&&header[1]===0x45&&header[2]===0xdf&&header[3]===0xa3)return "webm";
- throw Error("저장된 동영상 형식을 확인할 수 없어요.");
-}
-$("export-open").onclick=()=>{$("export-error").textContent="";updateExport();$("export-dialog").showModal();};
+$("export-open").onclick=()=>{$("export-error").textContent="";updateExport();$("export-dialog").showModal();probeVideoFormats();};
 $("export-dialog").addEventListener("cancel",e=>{if(job)e.preventDefault();});
 function setLocked(on){
  document.querySelectorAll("#export-dialog button:not(#cancel)").forEach(b=>b.disabled=on);
  $("recording-ui").hidden=!on;$("video-format").disabled=on;
  if(!on)updateExport();
 }
-$("cancel").onclick=()=>{if(job){job.cancelled=true;if(job.stop)job.stop();$("record-label").textContent="취소하는 중…";}};
+$("cancel").onclick=()=>{if(job){job.cancelled=true;job.stop?.();$("record-label").textContent="취소하는 중…";}};
+async function exportScene(t,duration){
+ const kind=$("layout").value,w=canvas.width,h=canvas.height,box={x:w*.035,y:h*.08,w:w*.365,h:h*.84},selected=representativeTrack(t);
+ draw(t,0,duration,0,kind==="cd");
+ const scene={base:await createImageBitmap(canvas)};
+ if(kind==="cd"){
+  const im=assets.cd,scale=Math.min(box.w/im.naturalWidth,box.h/im.naturalHeight)*1.02;
+  const side=Math.ceil(Math.hypot(im.naturalWidth,im.naturalHeight)*scale)+4;
+  // Draw a transparent sprite in the existing canvas, crop it and restore the preview.
+  ctx.clearRect(0,0,w,h);
+  const cx=box.x+box.w/2,cy=box.y+box.h/2;
+  // Center the sprite on the canvas so the crop never clips the vinyl.
+  const spriteBox={...box,x:(w-box.w)/2,y:(h-box.h)/2};
+  drawObject(kind,spriteBox,selected,displayState(selected,0,duration),0,false);
+  const crop=Math.min(side,h,w),sx=Math.floor((w-crop)/2),sy=Math.floor((h-crop)/2);
+  scene.sprite=await createImageBitmap(canvas,sx,sy,crop,crop);scene.spritePosition={cx,cy};
+ }else if(kind==="player"&&selected===t){
+  const im=assets.player,scale=Math.min(box.w/im.naturalWidth,box.h/im.naturalHeight)*.95;
+  scene.player={x:box.x+box.w/2-im.naturalWidth*scale/2,y:box.y+box.h/2-im.naturalHeight*scale/2,scale,duration};
+ }
+ // createImageBitmap snapshots are resolved before another draw.
+ draw();return scene;
+}
 $("video").onclick=async()=>{
  if(job)return;
- const local=tracks.filter(t=>t.type==="audio"),format=$("video-format").value,mime=videoFormat(format);if(!local.length||!mime)return;
- const current=job={cancelled:false,stop:null};let ac,stream,recorder,dest,frame=0,timer=0,sources=[];
- setLocked(true);$("export-error").textContent="";$("progress").value=0;$("record-label").textContent="오디오 파일을 준비하는 중…";
+ const local=tracks.filter(t=>t.type==="audio"),format=$("video-format").value,configs=videoConfigCache[format];if(!local.length||!configs)return;
+ const current=job={cancelled:false,stop:null};let worker,readyURL=null;
+ setLocked(true);$("ready-video").hidden=true;const previous=$("ready-video");if(previous.dataset.url){URL.revokeObjectURL(previous.dataset.url);delete previous.dataset.url;previous.removeAttribute("href");}$("export-error").textContent="";$("progress").value=0;$("record-label").textContent="영상 준비 중…";
  try{
-  ac=new (window.AudioContext||window.webkitAudioContext)();await ac.resume();await assetsReady;await prepareFonts();
-  const decoded=[];let duration=0;
-  for(const t of local){
-   if(current.cancelled)return;
-   $("record-label").textContent="오디오 준비: "+t.title;
-   let buffer;try{buffer=await ac.decodeAudioData(await t.file.arrayBuffer());}catch{throw new Error("오디오를 읽을 수 없어요: "+t.title);}
-   decoded.push({t,buffer,start:duration});duration+=buffer.duration;
+  await assetsReady;await prepareFonts();if(current.cancelled)return;
+  if(total()>3600+.1)throw Error("한 번에 최대 60분까지 저장할 수 있어요.");
+  const estimate=total()||1,decoder=new OfflineAudioContext(2,1,48000);
+  worker=new Worker("./video-worker.js?v=offline-1");let index=0,actual=0;
+  const blob=await new Promise((resolve,reject)=>{
+   current.stop=()=>{worker.terminate();reject(Error("취소됨"));};
+   worker.onerror=e=>reject(Error(e.message||"영상 처리기를 실행하지 못했어요."));
+   worker.onmessage=async({data:m})=>{try{
+    if(current.cancelled)return;
+    if(m.type==="error")throw Error(m.message);
+    if(m.type==="done"){if(!m.blob?.size)throw Error("저장된 영상이 비어 있어요.");resolve(m.blob);return;}
+    if(m.type==="progress"){
+     $("progress").value=Math.min(99,m.seconds/estimate*100);
+     $("record-label").textContent=m.finalizing?"영상 파일을 정리하는 중…":fmt(m.seconds)+" / 약 "+fmt(estimate)+" · 영상 생성 중";return;
+    }
+    if(m.type!=="next")return;
+    actual=m.seconds;
+    if(index===local.length){$("record-label").textContent="영상 파일을 정리하는 중…";worker.postMessage({type:"finish"});return;}
+    const t=local[index++];$("record-label").textContent="오디오 준비: "+t.title;
+    let buffer;try{buffer=await decoder.decodeAudioData(await t.file.arrayBuffer());}catch{throw Error("오디오를 읽을 수 없어요: "+t.title);}
+    if(current.cancelled)return;if(!buffer.length||actual+buffer.duration>3600+.1)throw Error("한 번에 최대 60분까지 저장할 수 있어요.");
+    const left=buffer.getChannelData(0).slice(),right=buffer.getChannelData(Math.min(1,buffer.numberOfChannels-1)).slice();
+    const scene=await exportScene(t,buffer.duration);if(current.cancelled){scene.base.close();scene.sprite?.close();return;}
+    $("record-label").textContent=fmt(actual)+" / 약 "+fmt(estimate)+" · 영상 생성 중";
+    worker.postMessage({type:"track",...scene,left,right},[scene.base,...(scene.sprite?[scene.sprite]:[]),left.buffer,right.buffer]);
+   }catch(e){reject(e);}};
+   worker.postMessage({type:"init",format,width:canvas.width,height:canvas.height,estimate,...configs});
+  });
+  if(!current.cancelled){
+   $("progress").value=100;$("record-label").textContent="영상 생성 완료 · 저장할 수 있어요.";
+   readyURL=URL.createObjectURL(blob);const link=$("ready-video");if(link.dataset.url)URL.revokeObjectURL(link.dataset.url);
+   link.href=readyURL;link.dataset.url=readyURL;link.download=filename(format);link.hidden=false;link.click();notify(format.toUpperCase()+" 동영상 저장을 시작했어요.");
   }
-  if(current.cancelled)return;if(!duration)throw new Error("재생할 오디오가 없어요.");
-  if(duration>3600)throw new Error("한 번에 최대 60분까지 저장할 수 있어요.");
-  dest=ac.createMediaStreamDestination();draw(decoded[0].t,0,decoded[0].buffer.duration);
-  stream=canvas.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-  recorder=createVideoRecorder(stream,format);
-  const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
-  const recorded=new Promise((resolve,reject)=>{recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||mime}));recorder.onerror=e=>reject(e.error||new Error("영상 녹화에 실패했어요."));});
-  current.stop=()=>{sources.forEach(s=>{try{s.stop();}catch{}});if(recorder.state!=="inactive")recorder.stop();};
-  recorder.start(1000);const start=ac.currentTime+.16;
-  for(const item of decoded){const source=ac.createBufferSource();source.buffer=item.buffer;source.connect(dest);sources.push(source);source.start(start+item.start);}
-  const tick=()=>{
-   const e=Math.max(0,ac.currentTime-start);
-   const item=decoded.findLast(d=>d.start<=e)||decoded[0];draw(item.t,e-item.start,item.buffer.duration,e);
-   $("progress").value=Math.min(100,e/duration*100);$("record-label").textContent=fmt(Math.min(e,duration))+" / "+fmt(duration)+" · 창을 열어 둬 주세요.";
-   if(!current.cancelled&&e<duration+.12)frame=requestAnimationFrame(tick);
-  };
-  tick(); timer=setInterval(()=>{if(ac.currentTime>=start+duration+.12&&recorder.state!=="inactive")recorder.stop();},120);
-  const blob=await recorded;if(!current.cancelled){if(!blob.size)throw new Error("저장된 영상이 비어 있어요.");const ext=await recordedExtension(blob);if(ext!==format)throw Error("요청한 형식과 실제 영상 형식이 달라 저장하지 않았어요. 다른 형식을 선택해 주세요.");download(blob,ext);notify((ext==="mp4"?"MP4":"WebM")+" 동영상 저장을 시작했어요.");}
- }catch(e){if(!current.cancelled)$("export-error").textContent=e.message||"저장에 실패했어요. 다른 브라우저를 사용해 보세요.";}
- finally{cancelAnimationFrame(frame);clearInterval(timer);sources.forEach(s=>{try{s.stop();}catch{}});if(recorder&&recorder.state!=="inactive")recorder.stop();stream?.getTracks().forEach(t=>t.stop());if(ac)await ac.close().catch(()=>{});job=null;setLocked(false);updateList();}
+ }catch(e){if(!current.cancelled)$("export-error").textContent=e.message||"영상 저장에 실패했어요.";}
+ finally{worker?.terminate();job=null;setLocked(false);updateList();draw();}
 };
 
 rangeLabels();updateList();assetsReady.then(redraw);document.fonts.ready.then(redraw);refreshFonts();

@@ -110,3 +110,4 @@ dialog{border-radius:18px;max-height:88dvh}#toast{background:#e8ddfc;color:#3523
 @media(max-width:380px){.topbar .brand-icon{display:none}}
 
 .credit-settings #credit-example{display:block;overflow-wrap:anywhere;margin-top:5px;color:var(--accent-text);font-weight:600}
+#ready-video{margin-top:12px;color:var(--text)}
