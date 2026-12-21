@@ -17,6 +17,7 @@ const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png?v=mp3-new",pla
 async function prepareFonts(){
  const sample=[$("image-credit").value,$("title").value,$("subtitle").value,...tracks.flatMap(t=>[t.title,t.artist])].join(" ").slice(0,1200)||"Playlist 한글";
  const fonts=[$("font").value,$("track-font").value].map(k=>fontMap[k]||fallback).concat(fallback);
+ if($("layout").value==="mp3")fonts.push('"DM Mono"','"Gmarket Sans"');
  await Promise.race([Promise.allSettled(fonts.flatMap(f=>[document.fonts.load("400 32px "+f,sample),document.fonts.load("700 32px "+f,sample)])),new Promise(r=>setTimeout(r,3500))]);
 }
 let fontTimer;function refreshFonts(){clearTimeout(fontTimer);fontTimer=setTimeout(()=>prepareFonts().then(redraw),120);}
@@ -34,7 +35,7 @@ function syncObjectTrack(){
  const selected=representativeTrack(),preview=$("object-track-preview"),cover=$("object-track-cover");
  preview.hidden=!selected||mp3ListMode();$("object-track-name").textContent=selected?trackLabel(selected):"";
  cover.hidden=$("layout").value==="mp3"||!selected?.cover;if(selected?.cover)cover.src=selected.cover.src;else cover.removeAttribute("src");
- $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록 모드에서는 위에서부터 곡 순서대로 화면 안에 들어가는 만큼 표시됩니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":$("layout").value==="player"&&objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
+ $("object-track-picker").hidden=mp3ListMode();$("object-track-note").textContent=mp3ListMode()?"MP3 목록은 긴 제목과 가수를 자동으로 줄바꿈하고, 화면 안에 들어가는 줄까지만 표시합니다.":!selected?"곡을 추가하면 여기에서 선택할 수 있어요.":$("layout").value==="player"&&objectImage?"직접 삽입한 이미지가 우선 표시됩니다. 이미지 제거 시 선택한 곡이 표시돼요.":activeId===null?"이미지는 첫 곡, 영상은 실제 재생 곡을 표시해요.":"선택한 곡이 이미지와 동영상에서 고정 표시돼요.";
 }
 
 const total=()=>tracks.filter(t=>t.type==="audio").reduce((n,t)=>n+(t.duration||0),0);
@@ -61,11 +62,41 @@ function syncImageAdjustments(){
 function resetObjectTransform(){$("object-zoom").value="100";$("object-x").value="0";$("object-y").value="0";syncImageAdjustments();}
 function picture(img,x,y,w,h,r=0){ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.clip();ctx.fillStyle="#a1a3a8";ctx.fillRect(x,y,w,h);if(img)imageCover(ctx,img,x,y,w,h);ctx.restore();}
 function textLine(text,x,y,size,font,color,align="left",max=Infinity,weight=400){ctx.font=weight+" "+size+"px "+font;ctx.textAlign=align;ctx.textBaseline="middle";ctx.fillStyle=color;ctx.fillText(fitText(text,max),x,y);}
-const dotCache=new Map();
-function dotText(text,x,y,size,max,ink,clipRight=false){
- const scale=Math.max(2,Math.round(size/10)),fw=Math.max(6,Math.floor(size/scale)),w=Math.max(1,Math.floor(max/scale)),h=fw+5,key=[text,fw,w,clipRight].join("|");let mask=dotCache.get(key);
- if(!mask){const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");d.font="bold "+fw+"px Courier New, monospace";d.textBaseline="middle";let value=String(text||"");if(!clipRight)while(value.length&&d.measureText(value).width>w)value=value.slice(0,-1);d.fillStyle="#000";d.fillText(value,0,h/2);mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>100)dotCache.delete(dotCache.keys().next().value);}
- ctx.fillStyle=ink;for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){if(mask[(iy*w+ix)*4+3]>105)ctx.fillRect(x+ix*scale,y-h*scale/2+iy*scale,scale*.78,scale*.78);}
+const dotCache=new Map(),dotMeasure=document.createElement("canvas").getContext("2d");
+document.fonts.addEventListener("loadingdone",()=>{dotCache.clear();if(!job)draw();});
+const DOT_STEP=1.5,DOT_STEP_X=1.42;
+function dotFont(size){return "bold "+Math.round(size/DOT_STEP)+'px "DM Mono", "Gmarket Sans", monospace';}
+function dotWidth(value,size){dotMeasure.font=dotFont(size);return Math.ceil(dotMeasure.measureText(value).width)*DOT_STEP_X;}
+function dotUnits(value){return typeof Intl.Segmenter==="function"?Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(value),x=>x.segment):Array.from(value);}
+function dotText(text,x,y,size,max,ink){
+ const fw=Math.round(size/DOT_STEP),w=Math.max(1,Math.floor(max/DOT_STEP_X)),h=fw+6;
+ const key=[text,fw,w].join("|");let mask=dotCache.get(key);
+ if(!mask){
+  const c=document.createElement("canvas");c.width=w;c.height=h;const d=c.getContext("2d");
+  d.font=dotFont(size);d.textBaseline="middle";
+  const chars=dotUnits(String(text||""));while(chars.length&&dotWidth(chars.join(""),size)>max)chars.pop();
+  d.fillStyle="#000";d.fillText(chars.join(""),0,h/2);
+  mask=d.getImageData(0,0,w,h).data;dotCache.set(key,mask);if(dotCache.size>150)dotCache.delete(dotCache.keys().next().value);
+ }
+ ctx.fillStyle=ink;
+ for(let iy=0;iy<h;iy++)for(let ix=0;ix<w;ix++){
+  if(mask[(iy*w+ix)*4+3]>80)ctx.fillRect(x+ix*DOT_STEP_X,y-h*DOT_STEP/2+iy*DOT_STEP,DOT_STEP_X*.94,DOT_STEP*.94);
+ }
+}
+// Wrap each numbered track to the measured LCD width; continuation lines align
+// with the title, not with the track number. Even long unbroken words can wrap.
+function wrapMp3Track(prefix,body,size,width,maxLines){
+ const indent=dotWidth(prefix,size),lines=[],chars=dotUnits(body.replace(/\s+/g," ").trim());
+ let offset=0;
+ for(let line=0;line<maxLines&&(offset<chars.length||line===0);line++){
+  const lead=line===0?prefix:"",available=width-(line===0?0:indent);
+  let end=offset;
+  while(end<chars.length&&dotWidth(lead+chars.slice(offset,end+1).join(""),size)<=available)end++;
+  if(end===offset&&end<chars.length){end++;}
+  lines.push({text:lead+chars.slice(offset,end).join("").trimEnd(),indent:line===0?0:indent});
+  offset=end;while(chars[offset]===" ")offset++;
+ }
+ return lines;
 }
 // Retro LCD in local screen coordinates. Preview and video use the same transform.
 function drawMp3Progress(c,state){
@@ -79,11 +110,15 @@ function drawMp3Progress(c,state){
  pixel(time(state.e),12,155);pixel(time(state.d>0?state.d:NaN),223,155,true);
 }
 function drawMp3TrackList(){
- const size=18,firstY=13,lineHeight=21,bottom=170;
+ const size=20,lineHeight=24,bottom=170,width=218;
+ let y=15;
  for(let i=0;i<tracks.length;i++){
-  const y=firstY+i*lineHeight;if(y+size/2>bottom)break;
-  const t=tracks[i],label=(i+1)+". "+(t.title||"Untitled")+(t.artist?" - "+t.artist:"");
-  dotText(label,12,y,size,218,"#aee0bd",true);
+  const remaining=Math.floor((bottom-y-size/2)/lineHeight)+1;if(remaining<=0)break;
+  const t=tracks[i],prefix=(i+1)+". ",body=(t.title||"Untitled")+(t.artist?" - "+t.artist:"");
+  for(const line of wrapMp3Track(prefix,body,size,width,remaining)){
+   dotText(line.text,12+line.indent,y,size,width-line.indent,"#aee0bd");
+   y+=lineHeight;
+  }
  }
 }
 const bgLayer=document.createElement("canvas"),blurLayer=document.createElement("canvas");
@@ -170,9 +205,9 @@ function drawObject(kind,box,t,state,spin,running){
    ctx.fillStyle="#171a19";ctx.fillRect(0,0,242,180);
    if($("mp3-display").value==="list")drawMp3TrackList();
    else{
-    dotText("NOW PLAYING",12,24,13,218,"#8fbfa0");
-    if(t){dotText(t.title||"Untitled",12,67,18,218,"#aee0bd");dotText(t.artist||"",12,94,15,218,"#b4cbbd");}
-    else dotText("NO TRACK",12,67,18,218,"#aee0bd");
+    dotText("NOW PLAYING",12,24,15,218,"#8fbfa0");
+    if(t){dotText(t.title||"Untitled",12,67,20,218,"#aee0bd");dotText(t.artist||"",12,94,17,218,"#b4cbbd");}
+    else dotText("NO TRACK",12,67,20,218,"#aee0bd");
     drawMp3Progress(ctx,t?state:{p:0,e:0,d:0});
    }
    ctx.restore();
