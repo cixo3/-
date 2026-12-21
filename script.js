@@ -10,7 +10,7 @@ const themes = {
 const fallback='Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
-const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit","list-panel-mode","list-panel-color","list-panel-opacity"];
+const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","track-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit","list-panel-mode","list-panel-color","list-panel-opacity"];
 const assets={};
 const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
 async function prepareFonts(){
@@ -176,14 +176,14 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
  const t=playing||representativeTrack(),running=animationTime!==null;
  const objectTrack=representativeTrack(playing);
  const state=objectTrack===playing?displayState(objectTrack,elapsed,duration):displayState(objectTrack,null,null);
- const kind=$("layout").value, color=$("text-color").value,font=fontMap[$("font").value]||fallback,trackFont=fontMap[$("track-font").value]||fallback;
+ const kind=$("layout").value, titleColor=$("text-color").value,trackColor=$("track-color").value,font=fontMap[$("font").value]||fallback,trackFont=fontMap[$("track-font").value]||fallback;
  const obj={x:w*.035,y:h*.08,w:w*.365,h:h*.84};
  if(!skipObject)drawObject(kind,obj,objectTrack,state,(animationTime??state.e)*.74,running);
  const left=w*.45,right=w*.925,avail=right-left,top=h*(narrow?.13:.14),align=$("align").value,tx=align==="right"?right:align==="center"?(left+right)/2:left;
  let ts=Math.min(h*.075,avail*.12)*Number($("font-size").value)/100;const title=$("title").value.trim()||"Untitled playlist";
  ctx.font="700 "+ts+"px "+font;while(ctx.measureText(title).width>avail&&ts>s*.027){ts*=.94;ctx.font="700 "+ts+"px "+font;}
- textLine(title,tx,top,ts,font,color,align,avail,700);
- const sub=$("subtitle").value.trim();if(sub)textLine(sub,tx,top+ts*.86,Math.min(s*.027,avail*.055),font,color,align,avail);
+ textLine(title,tx,top,ts,font,titleColor,align,avail,700);
+ const sub=$("subtitle").value.trim();if(sub)textLine(sub,tx,top+ts*.86,Math.min(s*.027,avail*.055),font,titleColor,align,avail);
  const y0=top+ts*.7+(sub?ts*.63:0)+h*.05,bottom=h*.91,listScale=Number($("list-size").value)/100,rowMin=Math.max(32,48*listScale),rowMax=76*listScale;
  const maxRows=Math.max(1,Math.floor((bottom-y0)/rowMin)),omitted=tracks.length>maxRows,visible=tracks.slice(0,Math.max(1,maxRows-(omitted&&maxRows>1?1:0))),rows=visible.length+(omitted?1:0);
  const row=Math.max(1,Math.min(rowMax,(bottom-y0)/Math.max(1,rows))),coverSize=row*.72;
@@ -192,23 +192,23 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
   const opacity=Number($("list-panel-opacity").value)/100,px=Math.min(s*.026,left*.08,w-right),py=Math.min(s*.018,row*.28);
   ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=$("list-panel-color").value;ctx.fillRect(left-px,y0-py,avail+px*2,row*rows+py*2);ctx.restore();
  }
- if(!tracks.length){textLine("곡을 추가해 주세요",left,y0+row*.5,Math.min(s*.035,avail*.055),font,color,"left",avail);}
+ if(!tracks.length){textLine("곡을 추가해 주세요",left,y0+row*.5,Math.min(s*.035,avail*.055),font,trackColor,"left",avail);}
  for(let i=0;i<visible.length;i++){
   const it=visible[i],cy=y0+row*(i+.5),titleX=left+coverSize+row*.20,ds=Math.min(row*.29,avail*.054),dt=Math.min(row*.36,avail*.063),durationW=Math.max(avail*.16,ds*3.4);
-  if(t?.id===it.id && running){ctx.save();ctx.globalAlpha=.11;rect(left-row*.09,cy-row*.46,avail+row*.14,row*.92,row*.09,color);ctx.restore();}
+  if(t?.id===it.id && running){ctx.save();ctx.globalAlpha=.11;rect(left-row*.09,cy-row*.46,avail+row*.14,row*.92,row*.09,trackColor);ctx.restore();}
   picture(it.cover,left,cy-coverSize/2,coverSize,coverSize,coverSize*.07);
-  textLine(it.title||"Untitled",titleX,cy-row*.13,dt,trackFont,color,"left",Math.max(1,right-durationW-titleX-row*.12),650);
-  ctx.globalAlpha=.75;textLine(it.artist||"",titleX,cy+row*.21,ds,trackFont,color,"left",Math.max(1,right-durationW-titleX-row*.12));ctx.globalAlpha=1;
-  textLine(fmt(it.duration),right,cy,ds,trackFont,color,"right",durationW);
+  textLine(it.title||"Untitled",titleX,cy-row*.13,dt,trackFont,trackColor,"left",Math.max(1,right-durationW-titleX-row*.12),650);
+  ctx.globalAlpha=.75;textLine(it.artist||"",titleX,cy+row*.21,ds,trackFont,trackColor,"left",Math.max(1,right-durationW-titleX-row*.12));ctx.globalAlpha=1;
+  textLine(fmt(it.duration),right,cy,ds,trackFont,trackColor,"right",durationW);
  }
- if(omitted)textLine("+ "+(tracks.length-visible.length)+"곡",left,y0+row*(visible.length+.5),Math.min(row*.3,avail*.05),font,color,"left",avail);
- drawCredit(w,h,color);
+ if(omitted)textLine("+ "+(tracks.length-visible.length)+"곡",left,y0+row*(visible.length+.5),Math.min(row*.3,avail*.05),font,trackColor,"left",avail);
+ drawCredit(w,h,titleColor);
 }
 let projectChanged=()=>{};
 function redraw(){if(!job)draw();projectChanged();}
-function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
+function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("track-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
 function rangeLabels(){$("list-panel-options").hidden=$("list-panel-mode").value!=="on";$("list-panel-opacity-label").textContent=$("list-panel-opacity").value+"%";syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
-controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y","list-panel-mode","list-panel-color","list-panel-opacity"].includes(id))refreshFonts();}));
+controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y","list-panel-mode","list-panel-color","list-panel-opacity","text-color","track-color"].includes(id))refreshFonts();}));
 $("reset-bg-transform").onclick=()=>{resetBackgroundTransform();redraw();};
 $("reset-object-transform").onclick=()=>{resetObjectTransform();redraw();};
 $("object-track").addEventListener("change",()=>{const value=$("object-track").value;activeId=value===""?null:Number(value);updateList();});
@@ -800,6 +800,7 @@ rangeLabels();updateList();assetsReady.then(redraw);document.fonts.ready.then(re
   theme=themes[draft.theme]?draft.theme:"cream";
   for(const id of controls){
    let value=draft.values?.[id];
+   if(id==="track-color"&&value===undefined)value=draft.values?.["text-color"];
    if(draft.fontKeys?.[id])value=privateFonts.get(draft.fontKeys[id])?.family||"pretendard";
    if(value===undefined)continue;
    const el=$(id);

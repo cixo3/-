@@ -8,8 +8,8 @@
   <title>ALL in 1 플레이리스트</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css?v=all-in-1-cover-crop">
-  <script src="./script.js?v=all-in-1-cover-crop" defer></script>
+  <link rel="stylesheet" href="./style.css?v=all-in-1-text-colors">
+  <script src="./script.js?v=all-in-1-text-colors" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -75,14 +75,14 @@
       <label>부제<input id="subtitle" type="text" maxlength="140" value=""></label>
       <label>제목 글꼴<select id="font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label>곡 목록 글꼴<select id="track-font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label class="button file-button" for="font-input">＋ 내 글꼴 추가 (기기에 저장)</label><input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden><p class="mini-note" id="font-note">내 글꼴은 현재 브라우저에 저장됩니다. TTF, OTF, WOFF, WOFF2 여러 개 추가 가능.</p><button type="button" id="clear-fonts" class="text-button" hidden>저장된 내 글꼴 모두 삭제</button><label>곡 목록 크기 <span class="range-value" id="list-size-label">100%</span><input id="list-size" type="range" min="55" max="135" value="100"></label><label>제목 크기 <span class="range-value" id="font-size-label">100%</span><input id="font-size" type="range" min="55" max="155" value="100"></label>
       <div class="list-panel-settings image-adjustments">
-        <label>곡 목록 배경<select id="list-panel-mode"><option value="off">없음</option><option value="on">반투명 박스</option></select></label>
+        <label>곡 목록 배경<select id="list-panel-mode"><option value="off">OFF</option><option value="on">ON</option></select></label>
         <div id="list-panel-options" hidden>
           <label>박스 색<input id="list-panel-color" type="color" value="#ffffff"></label>
           <label>박스 불투명도 <span class="range-value" id="list-panel-opacity-label">45%</span><input id="list-panel-opacity" type="range" min="0" max="100" value="45"></label>
           <p class="mini-note">0%는 완전히 투명, 100%는 불투명합니다. 흰색 글자에는 어두운 박스 색도 사용해 보세요.</p>
         </div>
       </div>
-      <div class="inline-settings"><label>글자 색 <input id="text-color" type="color" value="#283239"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></div>
+      <div class="inline-settings"><label>제목 글자 색<input id="text-color" type="color" value="#283239"></label><label>곡 목록 글자 색<input id="track-color" type="color" value="#283239"></label></div><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label>
     </section>
     <section class="settings-section" id="background-panel">
       <h3>배경</h3>
