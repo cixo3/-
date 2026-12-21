@@ -8,8 +8,8 @@
   <title>ALL in 1 플레이리스트</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
-  <link rel="stylesheet" href="./style.css?v=all-in-1-offline-video">
-  <script src="./script.js?v=all-in-1-offline-video" defer></script>
+  <link rel="stylesheet" href="./style.css?v=all-in-1-cover-crop">
+  <script src="./script.js?v=all-in-1-cover-crop" defer></script>
 </head>
 <body>
 <header class="topbar">
@@ -74,6 +74,14 @@
       <label>제목<input id="title" type="text" maxlength="120" value="my favorite songs"></label>
       <label>부제<input id="subtitle" type="text" maxlength="140" value=""></label>
       <label>제목 글꼴<select id="font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label>곡 목록 글꼴<select id="track-font"><option value="pretendard">Pretendard</option><option value="gmarket">Gmarket Sans Bold</option><option value="noto">Noto Sans KR</option><option value="gowun">고운돋움</option><option value="batang">고운바탕</option><option value="nanum">나눔명조</option><option value="inter">Inter</option><option value="dm">DM Sans</option><option value="space">Space Grotesk</option><option value="playfair">Playfair Display</option><option value="cormorant">Cormorant Garamond</option><option value="caveat">Caveat</option><option value="mono">DM Mono</option><option value="barlow">Barlow Condensed</option></select></label><label class="button file-button" for="font-input">＋ 내 글꼴 추가 (기기에 저장)</label><input type="file" id="font-input" accept=".ttf,.otf,.woff,.woff2" multiple hidden><p class="mini-note" id="font-note">내 글꼴은 현재 브라우저에 저장됩니다. TTF, OTF, WOFF, WOFF2 여러 개 추가 가능.</p><button type="button" id="clear-fonts" class="text-button" hidden>저장된 내 글꼴 모두 삭제</button><label>곡 목록 크기 <span class="range-value" id="list-size-label">100%</span><input id="list-size" type="range" min="55" max="135" value="100"></label><label>제목 크기 <span class="range-value" id="font-size-label">100%</span><input id="font-size" type="range" min="55" max="155" value="100"></label>
+      <div class="list-panel-settings image-adjustments">
+        <label>곡 목록 배경<select id="list-panel-mode"><option value="off">없음</option><option value="on">반투명 박스</option></select></label>
+        <div id="list-panel-options" hidden>
+          <label>박스 색<input id="list-panel-color" type="color" value="#ffffff"></label>
+          <label>박스 불투명도 <span class="range-value" id="list-panel-opacity-label">45%</span><input id="list-panel-opacity" type="range" min="0" max="100" value="45"></label>
+          <p class="mini-note">0%는 완전히 투명, 100%는 불투명합니다. 흰색 글자에는 어두운 박스 색도 사용해 보세요.</p>
+        </div>
+      </div>
       <div class="inline-settings"><label>글자 색 <input id="text-color" type="color" value="#283239"></label><label>정렬<select id="align"><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></label></div>
     </section>
     <section class="settings-section" id="background-panel">
@@ -99,6 +107,19 @@
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="youtube-dialog"><form id="youtube-form"><div class="dialog-head"><h2>음원 링크 추가</h2><button type="button" class="close" data-close="youtube-dialog" aria-label="닫기">×</button></div><p>Apple Music, Spotify, YouTube Music, YouTube, 멜론, 지니, 벅스, FLO, VIBE 등 곡 공유 링크를 추가하세요. 곡 정보와 앨범 커버를 자동으로 먼저 찾아보고, 없으면 직접 수정할 수 있습니다.</p><label>곡 링크<input id="youtube-url" required type="url" placeholder="https://music.apple.com/kr/album/…?i=…"></label><p id="link-provider" class="mini-note" aria-live="polite"></p><label>곡 제목 (선택)<input id="youtube-title" maxlength="160" placeholder="비워 두면 자동 검색 시도"></label><label>아티스트 (선택)<input id="youtube-artist" maxlength="120" placeholder="비워 두면 자동 검색 시도"></label><label>곡 길이 (초, 선택)<input id="youtube-duration" type="number" min="0" max="86400" placeholder="예: 215"></label><p class="mini-note">외부 링크는 목록 및 디자인용입니다. 음원은 다운로드하거나 동영상에 포함하지 않습니다. 자동 커버는 제공 여부와 브라우저 제한에 따라 다르며 저장·공개 시 이미지의 사용 권한을 확인하세요.</p><p id="youtube-error" class="error" role="alert"></p><button class="button primary full" type="submit">곡 추가</button></form></dialog>
+<dialog id="cover-crop-dialog" aria-labelledby="crop-heading">
+  <div class="dialog-head"><h2 id="crop-heading">앨범 커버 자르기</h2><span class="crop-ratio">1:1</span></div>
+  <p>정사각형 안의 영역만 앨범 커버에 적용됩니다. 영역을 드래그하거나 모서리를 움직여 조절하세요.</p>
+  <canvas id="crop-preview" width="640" height="440" tabindex="0" aria-label="정사각형 자르기 영역. 방향키로 이동 가능"></canvas>
+  <label>확대 <span class="range-value" id="crop-zoom-label">100%</span><input id="crop-zoom" type="range" min="100" max="500" value="100"></label>
+  <div class="inline-settings">
+    <label>좌우 위치<input id="crop-x" type="range" min="0" max="100" value="50"></label>
+    <label>상하 위치<input id="crop-y" type="range" min="0" max="100" value="50"></label>
+  </div>
+  <button class="text-button" id="crop-reset" type="button">정사각형 영역 초기화</button>
+  <p class="error" id="crop-error" role="alert" hidden></p>
+  <div class="crop-actions"><button class="button" id="crop-cancel" type="button">취소</button><button class="button primary" id="crop-apply" type="button">자르기 완료</button></div>
+</dialog>
 <dialog id="export-dialog"><div class="dialog-head"><h2>내보내기</h2><button class="close" data-close="export-dialog" aria-label="닫기">×</button></div><p>현재 디자인을 그대로 기기에 저장하세요.</p><div class="export-grid"><button class="export-choice" id="png"><strong>PNG</strong><span>높은 품질의 이미지</span></button><button class="export-choice" id="jpg"><strong>JPG</strong><span>간편한 이미지 공유</span></button></div><hr><h3>음악이 포함된 동영상</h3><p>업로드한 오디오를 순서대로 합칩니다. 외부 음원 링크는 제외됩니다. 직접 만든 음악이나 사용 허가를 받은 파일을 사용하세요.</p><label>동영상 형식<select id="video-format"><option value="mp4">MP4 (.mp4)</option><option value="webm">WebM (.webm)</option></select></label><p class="mini-note" id="video-format-note" role="status"></p><div id="export-info" class="export-info"></div><button id="video" class="button primary full">동영상 저장</button><div id="recording-ui" hidden><progress id="progress" max="100" value="0"></progress><p id="record-label" role="status"></p><button class="button full" id="cancel">작업 취소</button></div><a id="ready-video" class="button full" hidden>완성된 영상 다시 다운로드</a><p id="export-error" class="error" role="alert"></p></dialog>
 
 <noscript>이 사이트를 사용하려면 JavaScript를 활성화하세요.</noscript>

@@ -10,7 +10,7 @@ const themes = {
 const fallback='Pretendard, "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
 const fontMap={pretendard:fallback,gmarket:'"Gmarket Sans", '+fallback,noto:'"Noto Sans KR", '+fallback,gowun:'"Gowun Dodum", '+fallback,batang:'"Gowun Batang", serif',nanum:'"Nanum Myeongjo", serif',inter:'Inter, '+fallback,dm:'"DM Sans", '+fallback,space:'"Space Grotesk", '+fallback,playfair:'"Playfair Display", "Gowun Batang", serif',cormorant:'"Cormorant Garamond", "Gowun Batang", serif',caveat:'Caveat, "Gowun Dodum", cursive',mono:'"DM Mono", '+fallback,barlow:'"Barlow Condensed", '+fallback};
 let tracks=[],activeId=null,background=null,objectImage=null,theme="cream",idCounter=0,job=null,toastTimer,customFontCount=0;
-const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit"];
+const controls=["title","subtitle","layout","font","track-font","list-size","font-size","text-color","align","bg-color","bg-accent","bg-mode","overlay","zoom","fade","fade-color","blur","object-color","object-accent","cd-mode","play-position","play-seconds","mp3-display","object-zoom","object-x","object-y","bg-x","bg-y","image-credit","list-panel-mode","list-panel-color","list-panel-opacity"];
 const assets={};
 const assetsReady=Promise.all(Object.entries({mp3:"object-mp3.png",player:"object-player.png",cd:"object-vinyl.png"}).map(async ([key,url])=>{const im=new Image();im.src="./"+url;await im.decode();assets[key]=im;})).catch(()=>{notify("오브젝트 이미지를 불러오지 못했어요. 파일 3개를 확인해 주세요.");});
 async function prepareFonts(){
@@ -187,6 +187,11 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
  const y0=top+ts*.7+(sub?ts*.63:0)+h*.05,bottom=h*.91,listScale=Number($("list-size").value)/100,rowMin=Math.max(32,48*listScale),rowMax=76*listScale;
  const maxRows=Math.max(1,Math.floor((bottom-y0)/rowMin)),omitted=tracks.length>maxRows,visible=tracks.slice(0,Math.max(1,maxRows-(omitted&&maxRows>1?1:0))),rows=visible.length+(omitted?1:0);
  const row=Math.max(1,Math.min(rowMax,(bottom-y0)/Math.max(1,rows))),coverSize=row*.72;
+ // One box behind the list only: it follows the number and size of visible rows.
+ if(tracks.length&&$("list-panel-mode").value==="on"){
+  const opacity=Number($("list-panel-opacity").value)/100,px=Math.min(s*.026,left*.08,w-right),py=Math.min(s*.018,row*.28);
+  ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=$("list-panel-color").value;ctx.fillRect(left-px,y0-py,avail+px*2,row*rows+py*2);ctx.restore();
+ }
  if(!tracks.length){textLine("곡을 추가해 주세요",left,y0+row*.5,Math.min(s*.035,avail*.055),font,color,"left",avail);}
  for(let i=0;i<visible.length;i++){
   const it=visible[i],cy=y0+row*(i+.5),titleX=left+coverSize+row*.20,ds=Math.min(row*.29,avail*.054),dt=Math.min(row*.36,avail*.063),durationW=Math.max(avail*.16,ds*3.4);
@@ -202,8 +207,8 @@ function draw(playing=null,elapsed=null,duration=null,animationTime=null,skipObj
 let projectChanged=()=>{};
 function redraw(){if(!job)draw();projectChanged();}
 function setTheme(next){theme=next;const t=themes[next];$("bg-color").value=t.bg;$("bg-accent").value=t.accent;$("bg-mode").value="gradient";$("text-color").value=t.text;$("overlay").value=t.overlay;document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("selected",b.dataset.theme===next));rangeLabels();redraw();}
-function rangeLabels(){syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
-controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y"].includes(id))refreshFonts();}));
+function rangeLabels(){$("list-panel-options").hidden=$("list-panel-mode").value!=="on";$("list-panel-opacity-label").textContent=$("list-panel-opacity").value+"%";syncImageAdjustments();syncBackgroundAdjustments();$("credit-example").textContent=creditText($("image-credit").value);const kind=$("layout").value;$("object-track-settings").hidden=kind==="cd";$("mp3-display-settings").hidden=kind!=="mp3";for(const id of ["font-size","list-size","overlay","zoom","fade","blur","play-position"])$(id+"-label").textContent=$(id).value+"%";$("cd-settings").hidden=$("layout").value!=="cd";$("player-settings").hidden=$("layout").value!=="player";}
+controls.forEach(id=>$(id).addEventListener("input",()=>{rangeLabels();if(id==="layout"||id==="mp3-display")syncObjectTrack();redraw();if(!["object-x","object-y","object-zoom","zoom","bg-x","bg-y","list-panel-mode","list-panel-color","list-panel-opacity"].includes(id))refreshFonts();}));
 $("reset-bg-transform").onclick=()=>{resetBackgroundTransform();redraw();};
 $("reset-object-transform").onclick=()=>{resetObjectTransform();redraw();};
 $("object-track").addEventListener("change",()=>{const value=$("object-track").value;activeId=value===""?null:Number(value);updateList();});
@@ -411,7 +416,7 @@ function updateList(){
   actions.append(up,down,iconButton("×","곡 삭제",()=>removeTrack(t.id)));head.append(play,meta,actions);
   const name=make("input"),artist=make("input");name.value=t.title;artist.value=t.artist;name.dataset.field="title";artist.dataset.field="artist";name.placeholder="곡 제목";artist.placeholder="아티스트";name.maxLength=160;artist.maxLength=120;name.setAttribute("aria-label","곡 "+(i+1)+" 제목");artist.setAttribute("aria-label","곡 "+(i+1)+" 아티스트");
   name.oninput=()=>{t.title=name.value;t.titleEdited=true;syncObjectTrack();redraw();refreshFonts();};artist.oninput=()=>{t.artist=artist.value;t.artistEdited=true;syncObjectTrack();redraw();refreshFonts();};
-  const artRow=make("div","track-cover-row"),artInput=make("input");artInput.type="file";artInput.accept="image/*";artInput.hidden=true;const artButton=make("button","button","앨범 커버");artButton.onclick=()=>artInput.click();artInput.onchange=async()=>{const f=artInput.files[0];if(!f)return;try{const r=await fileImage(f,640);t.coverRevision=(t.coverRevision||0)+1;t.cover=r.img;t.coverData=r.data;t.coverStatus="manual";updateList();}catch{notify("커버를 읽지 못했어요.");}};
+  const artRow=make("div","track-cover-row"),artInput=make("input");artInput.type="file";artInput.accept="image/*";artInput.hidden=true;const artButton=make("button","button","앨범 커버");artButton.onclick=()=>artInput.click();artInput.onchange=()=>{const f=artInput.files[0];artInput.value="";if(f)openCoverCrop(t,f);};
   const clear=iconButton("×","앨범 커버 초기화",()=>{t.coverRevision=(t.coverRevision||0)+1;t.cover=null;t.coverData=null;updateList();autoCover(t,true);});
   artRow.append(cover,artButton,artInput,clear);row.append(head,name,artist,artRow);
   if(t.type==="external"){const l=make("label","track-duration","길이(초)");const d=make("input");d.type="number";d.min="0";d.max="86400";d.placeholder="직접 입력";d.value=Number.isFinite(t.duration)?t.duration.toFixed(0):"";d.onchange=()=>{t.durationEdited=true;t.duration=d.value===""?NaN:Math.max(0,Math.min(86400,Number(d.value)));updateList();};l.append(d);row.append(l);}
@@ -426,6 +431,115 @@ function updateList(){
  if(focusKey&&focusTrack){const next=[...list.querySelectorAll("input[data-field]")].find(el=>el.dataset.field===focusKey&&el.closest(".track").dataset.trackId===focusTrack);if(next){next.focus({preventScroll:true});if(selection)next.setSelectionRange(...selection);}}
  redraw();refreshFonts();
 }
+// Square cover crop: coordinates are in original-image pixels, independent of the preview size.
+const cropDialog=$("cover-crop-dialog"),cropCanvas=$("crop-preview"),cropContext=cropCanvas.getContext("2d");
+let cropSession=null;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+function cropBounds(img,size,x,y){
+ const max=Math.min(img.naturalWidth,img.naturalHeight),min=Math.min(max,Math.max(1,max/5));
+ size=clamp(size,min,max);
+ return {size,x:clamp(x,0,img.naturalWidth-size),y:clamp(y,0,img.naturalHeight-size)};
+}
+function cropFit(img){
+ const scale=Math.min((cropCanvas.width-32)/img.naturalWidth,(cropCanvas.height-32)/img.naturalHeight);
+ const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+ return {scale,x:(cropCanvas.width-w)/2,y:(cropCanvas.height-h)/2,w,h};
+}
+function renderCrop(){
+ const s=cropSession;if(!s||!s.image)return;
+ const {image:im,region:r}=s,f=cropFit(im),g=cropContext;
+ const x=f.x+r.x*f.scale,y=f.y+r.y*f.scale,z=r.size*f.scale;
+ g.clearRect(0,0,cropCanvas.width,cropCanvas.height);
+ g.fillStyle="#24212b";g.fillRect(0,0,cropCanvas.width,cropCanvas.height);
+ g.drawImage(im,f.x,f.y,f.w,f.h);
+ g.fillStyle="rgba(15,12,21,.56)";g.beginPath();g.rect(f.x,f.y,f.w,f.h);g.rect(x,y,z,z);g.fill("evenodd");
+ g.strokeStyle="#fff";g.lineWidth=2;g.strokeRect(x,y,z,z);
+ g.strokeStyle="rgba(255,255,255,.55)";g.lineWidth=1;g.beginPath();
+ for(const n of [1/3,2/3]){g.moveTo(x+z*n,y);g.lineTo(x+z*n,y+z);g.moveTo(x,y+z*n);g.lineTo(x+z,y+z*n);}g.stroke();
+ g.strokeStyle="#fff";g.lineWidth=5;g.lineCap="square";
+ const a=Math.min(17,z*.22);
+ for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+  const cx=x+(sx>0?z:0),cy=y+(sy>0?z:0);g.beginPath();g.moveTo(cx-sx*a,cy);g.lineTo(cx,cy);g.lineTo(cx,cy-sy*a);g.stroke();
+ }
+ const max=Math.min(im.naturalWidth,im.naturalHeight),zoom=Math.round(max/r.size*100);
+ $("crop-zoom").value=zoom;$("crop-zoom-label").textContent=zoom+"%";
+ const dx=im.naturalWidth-r.size,dy=im.naturalHeight-r.size;
+ $("crop-x").disabled=dx<.001;$("crop-y").disabled=dy<.001;
+ $("crop-x").value=dx>.001?Math.round(r.x/dx*100):50;$("crop-y").value=dy>.001?Math.round(r.y/dy*100):50;
+}
+function resetCrop(){
+ const s=cropSession;if(!s?.image)return;
+ const im=s.image,z=Math.min(im.naturalWidth,im.naturalHeight);
+ s.region=cropBounds(im,z,(im.naturalWidth-z)/2,(im.naturalHeight-z)/2);renderCrop();
+}
+async function openCoverCrop(track,file){
+ if(cropSession)return;
+ const url=URL.createObjectURL(file),session=cropSession={track,url,image:null,region:null,saving:false,drag:null};
+ try{
+  const image=await toImage(url);
+  if(cropSession!==session||trackById(track.id)!==track)return;
+  session.image=image; $("crop-error").hidden=true; $("crop-error").textContent="";
+  $("crop-apply").disabled=false;$("crop-cancel").disabled=false;
+  resetCrop();cropDialog.showModal();cropCanvas.focus();
+ }catch{notify("커버를 읽지 못했어요.");}
+ finally{if(!cropDialog.open&&cropSession===session){URL.revokeObjectURL(url);cropSession=null;}}
+}
+function closeCrop(){
+ if(cropSession?.saving)return;
+ cropDialog.close();
+}
+cropDialog.addEventListener("close",()=>{if(cropSession)URL.revokeObjectURL(cropSession.url);cropSession=null;});
+cropDialog.addEventListener("cancel",e=>{e.preventDefault();closeCrop();});
+$("crop-cancel").onclick=closeCrop;$("crop-reset").onclick=resetCrop;
+$("crop-zoom").addEventListener("input",()=>{
+ const s=cropSession;if(!s?.image||s.saving)return;const r=s.region,z=Math.min(s.image.naturalWidth,s.image.naturalHeight)*100/Number($("crop-zoom").value);
+ s.region=cropBounds(s.image,z,r.x+(r.size-z)/2,r.y+(r.size-z)/2);renderCrop();
+});
+for(const [id,axis,dim] of [["crop-x","x","naturalWidth"],["crop-y","y","naturalHeight"]]){
+ $(id).addEventListener("input",()=>{const s=cropSession;if(!s?.image||s.saving)return;
+  const r={...s.region};r[axis]=(s.image[dim]-r.size)*Number($(id).value)/100;s.region=cropBounds(s.image,r.size,r.x,r.y);renderCrop();
+ });
+}
+function cropPointer(e,s){
+ const b=cropCanvas.getBoundingClientRect(),f=cropFit(s.image);
+ return {x:((e.clientX-b.left)*cropCanvas.width/b.width-f.x)/f.scale,y:((e.clientY-b.top)*cropCanvas.height/b.height-f.y)/f.scale,hit:22*cropCanvas.width/b.width/f.scale};
+}
+cropCanvas.addEventListener("pointerdown",e=>{
+ const s=cropSession;if(!s?.image||s.saving||s.drag)return;
+ e.preventDefault();cropCanvas.focus();const p=cropPointer(e,s),r=s.region;
+ let corner=null;
+ for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const x=r.x+(sx>0?r.size:0),y=r.y+(sy>0?r.size:0);if(Math.hypot(p.x-x,p.y-y)<=p.hit){corner={sx,sy,ax:r.x+(sx<0?r.size:0),ay:r.y+(sy<0?r.size:0)};break;}}
+ if(!corner&&(p.x<r.x||p.x>r.x+r.size||p.y<r.y||p.y>r.y+r.size)){s.region=cropBounds(s.image,r.size,p.x-r.size/2,p.y-r.size/2);renderCrop();}
+ s.drag={id:e.pointerId,p,region:{...s.region},corner};cropCanvas.setPointerCapture(e.pointerId);
+});
+cropCanvas.addEventListener("pointermove",e=>{
+ const s=cropSession,d=s?.drag;if(!d||d.id!==e.pointerId||s.saving)return;
+ const p=cropPointer(e,s),r=d.region,dx=p.x-d.p.x,dy=p.y-d.p.y;
+ if(d.corner){
+  const {sx,sy,ax,ay}=d.corner,max=Math.min(sx>0?s.image.naturalWidth-ax:ax,sy>0?s.image.naturalHeight-ay:ay);
+  const min=Math.min(s.image.naturalWidth,s.image.naturalHeight)/5,z=clamp(r.size+(sx*dx+sy*dy)/2,min,max);
+  s.region=cropBounds(s.image,z,sx>0?ax:ax-z,sy>0?ay:ay-z);
+ }else s.region=cropBounds(s.image,r.size,r.x+dx,r.y+dy);
+ renderCrop();
+});
+for(const event of ["pointerup","pointercancel","lostpointercapture"])cropCanvas.addEventListener(event,e=>{if(cropSession?.drag?.id===e.pointerId)cropSession.drag=null;});
+cropCanvas.addEventListener("keydown",e=>{
+ const s=cropSession;if(!s?.image||s.saving||!["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key))return;
+ e.preventDefault();const r=s.region,n=r.size*(e.shiftKey?.08:.015),dx=e.key==="ArrowLeft"?-n:e.key==="ArrowRight"?n:0,dy=e.key==="ArrowUp"?-n:e.key==="ArrowDown"?n:0;
+ s.region=cropBounds(s.image,r.size,r.x+dx,r.y+dy);renderCrop();
+});
+$("crop-apply").onclick=async()=>{
+ const s=cropSession;if(!s?.image||s.saving)return;s.saving=true;
+ $("crop-apply").disabled=true;$("crop-cancel").disabled=true;$("crop-error").hidden=true;
+ try{
+  const r=s.region,c=document.createElement("canvas");c.width=c.height=640;
+  c.getContext("2d").drawImage(s.image,r.x,r.y,r.size,r.size,0,0,640,640);
+  const data=c.toDataURL("image/webp",.9),im=await toImage(data);
+  if(trackById(s.track.id)!==s.track)throw Error("곡을 찾을 수 없어요.");
+  s.track.coverRevision=(s.track.coverRevision||0)+1;s.track.cover=im;s.track.coverData=data;s.track.coverStatus="manual";
+  s.saving=false;cropDialog.close();updateList();notify("앨범 커버를 적용했어요.");
+ }catch(e){s.saving=false;$("crop-apply").disabled=false;$("crop-cancel").disabled=false;$("crop-error").textContent="이미지를 자르지 못했어요. 다시 시도해 주세요.";$("crop-error").hidden=false;}
+};
 function move(i,delta){const j=i+delta;if(j<0||j>=tracks.length)return;[tracks[i],tracks[j]]=[tracks[j],tracks[i]];updateList();}
 function removeTrack(id){const t=trackById(id);if(!t)return;if(activeId===id)activeId=null;tracks=tracks.filter(t=>t.id!==id);if(t.type==="audio"&&t.url)URL.revokeObjectURL(t.url);updateList();}
 $("audio-input").addEventListener("change",e=>{

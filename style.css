@@ -111,3 +111,16 @@ dialog{border-radius:18px;max-height:88dvh}#toast{background:#e8ddfc;color:#3523
 
 .credit-settings #credit-example{display:block;overflow-wrap:anywhere;margin-top:5px;color:var(--accent-text);font-weight:600}
 #ready-video{margin-top:12px;color:var(--text)}
+
+/* List panel controls and square album-cover editor */
+.list-panel-settings{margin:8px 0 16px}
+#list-panel-options .mini-note{margin-bottom:4px}
+#cover-crop-dialog{width:min(94vw,540px);padding:22px}
+#cover-crop-dialog .dialog-head{margin-bottom:8px}
+.crop-ratio{font-size:.78rem;font-weight:700;color:#65577f;background:#f1eafa;padding:6px 10px;border-radius:8px}
+#crop-preview{display:block;width:100%;height:auto;aspect-ratio:640/440;background:#24212b;border-radius:10px;touch-action:none;cursor:move;margin:0 0 16px}
+#crop-preview:focus-visible{outline:2px solid #a78ad9;outline-offset:3px}
+#cover-crop-dialog .inline-settings{margin-top:2px}
+#crop-reset{margin:0 0 12px;padding:4px 0}
+.crop-actions{display:grid;grid-template-columns:1fr 1.5fr;gap:8px}
+@media(max-width:480px){#cover-crop-dialog{padding:16px;max-height:94dvh}#cover-crop-dialog p{font-size:.78rem;margin-bottom:10px}#crop-preview{margin-bottom:12px}#cover-crop-dialog label{margin-bottom:10px}}
